@@ -37,8 +37,9 @@ duel: its room key is `<instanceId>#party`, and the ticket route signs
 `mode: "party"` into the ticket when the client posts `{ "mode": "party" }`.
 Duel tickets, rooms, snapshots and results are unchanged.
 
-Players open it from **Start Party Brawl** in the Discord Party dialog or
-**Party Brawl** in the menu. The lobby shows four seats (bots in any empty one),
+Players open it from **Party Brawl** on the title screen, **Start Party Brawl**
+in the Discord Party dialog, or **Party Brawl** in the menu. Leaving a friend
+lobby returns to the title screen. The lobby shows four seats (bots in any empty one),
 each seat's series fuse, and **Ready**, **Next round** or **Rematch**. A fighter
 who is out watches the rest of the round. `DuelGame` renders both modes; the
 party screens live in `src/components/game/PartyBrawl.tsx`.

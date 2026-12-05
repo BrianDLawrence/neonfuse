@@ -16,7 +16,9 @@ depend on third-party cookies inside Discord's iframe.
    a private roster with safe profile cards for connected fighters.
 7. The party panel can open Discord's native invite dialog where the current
    Discord context permits invitations.
-8. **Play with a friend** opens a two-player lobby with server-authoritative matches.
+8. After sign-in a title screen waits for the player to pick a mode; no round
+   starts until they do. **Play with a friend** (on the title screen or in the
+   menu) opens a two-player lobby with server-authoritative matches.
    See [multiplayer setup](MULTIPLAYER.md) for its additional server, credentials,
    and Discord URL mapping.
 

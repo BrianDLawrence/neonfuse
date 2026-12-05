@@ -53,3 +53,19 @@ export function FusebotPortrait({ character, className }: Readonly<{ character: 
 
   return <canvas aria-hidden="true" className={className} ref={canvasRef} />;
 }
+
+// Spark leads in the middle with the four bots either side.
+const LINEUP: FusebotId[] = ["fuse-rush", "circuit-shade", "spark", "volt-warden", "glitch-bloom"];
+
+/** The five Fusebots side by side, for the sign-in gates and the title screen. */
+export function FusebotLineup({ className }: Readonly<{ className?: string }>) {
+  return (
+    <div className={className ? `auth-lineup ${className}` : "auth-lineup"} aria-hidden="true">
+      {LINEUP.map((character) => (
+        <span className="auth-lineup-slot" data-lead={character === "spark"} key={character}>
+          <FusebotPortrait character={character} className="auth-lineup-portrait" />
+        </span>
+      ))}
+    </div>
+  );
+}
