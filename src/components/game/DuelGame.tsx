@@ -125,7 +125,7 @@ export function DuelGame({ activityAuth, mode = "duel", onLeave }: DuelGameProps
               <button className="command-button" aria-pressed={player?.ready ?? false} disabled={!loaded || status !== "connected"} onClick={() => connection.ready(!player?.ready)} type="button">
                 {player?.ready ? "Cancel ready" : phase === "finished" ? "Rematch" : "Ready"}
               </button>}
-            <button className="command-button secondary" onClick={onLeave} type="button">Back to local play</button>
+            <button className="command-button secondary" onClick={onLeave} type="button">Back to menu</button>
           </div>
         </section>
       ) : null}
@@ -133,7 +133,7 @@ export function DuelGame({ activityAuth, mode = "duel", onLeave }: DuelGameProps
       {status === "reconnecting" && phase === "playing" ? <p className="duel-connection-banner" role="status">Reconnecting… The round continues.</p> :
         knockedOut && snapshot?.reconnectSeconds == null ? <p className="duel-connection-banner brawl-out-banner" role="status">You&apos;re out. Watching the rest of the round.</p> : snapshot?.reconnectSeconds != null && phase === "playing" ? <p className="duel-connection-banner" role="status">{isParty ? "A player is reconnecting" : "Opponent reconnecting"} · {snapshot.reconnectSeconds}s remaining</p> : null}
       <footer className="duel-controls">
-        <p className="duel-help">WASD / Arrows: Move · Space: Bomb{loadout ? ` · Bombs ${loadout.bombs} / Blast ${loadout.blast} / Speed ${loadout.speed}${perkText}` : ""}{holdsRemote ? " · E / Shift: Detonate" : ""}</p>
+        <p className="duel-help"><span className="duel-help-keys">WASD / Arrows: Move · Space: Bomb{holdsRemote ? " · E / Shift: Detonate" : ""}</span>{loadout ? <span>{`Bombs ${loadout.bombs} / Blast ${loadout.blast} / Speed ${loadout.speed}${perkText}`}</span> : null}</p>
         {phase === "playing" ? <div className="duel-touch-row">
           <div className="duel-pad" role="group" aria-label="Move">
             {DIRECTIONS.map(({ dir, glyph }) => <button className="touch-pad-button" data-dir={dir} aria-label={`Move ${dir}`} disabled={!canPlay} key={dir} type="button"

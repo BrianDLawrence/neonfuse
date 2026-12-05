@@ -588,6 +588,7 @@ export class ArenaScene extends Phaser.Scene {
     const plan = computeFollowCamera(this.scale.width, this.scale.height, board.width, board.height, {
       cellSize: CELL_SIZE,
       touchControlsVisible: this.getTouchControlsVisible(),
+      measured: this.getMeasuredBands(),
       reserveDesktopHud: cols > ARENA_COLS || rows > ARENA_ROWS
     });
     this.cameraPlan = plan;
@@ -700,6 +701,11 @@ export class ArenaScene extends Phaser.Scene {
   private getTouchControlsVisible() {
     const layout = this.registry.get("touchControlsLayout") as TouchControlsLayoutState | undefined;
     return layout?.enabled ?? false;
+  }
+
+  private getMeasuredBands() {
+    const layout = this.registry.get("touchControlsLayout") as TouchControlsLayoutState | undefined;
+    return layout?.measured;
   }
 
   private redrawBlocks() {

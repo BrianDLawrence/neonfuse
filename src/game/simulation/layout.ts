@@ -66,26 +66,39 @@ export const DEFAULT_RESERVED_BANDS_CONFIG: ReservedBandsConfig = {
   touchTabletSidePx: 210
 };
 
+/**
+ * The HUD and touch-control bands as the page actually lays them out, in CSS
+ * pixels: the HUD's bottom edge, and the distance from the touch controls' top
+ * edge to the bottom of the screen. They include the device's safe areas, which
+ * fixed values can't know.
+ */
+export type MeasuredBands = {
+  top?: number;
+  bottom?: number;
+};
+
 export type ReservedBandsOptions = {
   isPlayer: boolean;
   touchControlsVisible: boolean;
+  measured?: MeasuredBands;
 };
 
 export type ArenaBoardFit = BoardFit & ReservedBands;
-export type ArenaBoardFitOptions = Pick<ReservedBandsOptions, "touchControlsVisible">;
+export type ArenaBoardFitOptions = Pick<ReservedBandsOptions, "touchControlsVisible" | "measured">;
 
 // How much room the HUD + on-screen touch controls need so the camera can keep the
 // board fully visible: in portrait a top band for the HUD plus (when playing) a
 // bottom band for the D-pad; in landscape, (when playing) side bands for the
 // controls. Pure so it can be unit-tested at the real visible viewport sizes.
 //
-// NOTE: these are fixed values that mirror the CSS in globals.css and will drift if
-// the CSS changes. A future hardening would measure the real HUD/control heights
-// (getBoundingClientRect) and pass them across the GameEvents boundary.
+// The config values are fallbacks that mirror globals.css. When the page has
+// measured the real HUD and control bands (see MeasuredBands), the portrait bands
+// use those instead, so a taller HUD, a bigger D-pad or a phone's safe areas never
+// cover the board.
 export function computeReservedBands(
   viewportWidth: number,
   viewportHeight: number,
-  { isPlayer, touchControlsVisible }: ReservedBandsOptions,
+  { isPlayer, touchControlsVisible, measured }: ReservedBandsOptions,
   config: ReservedBandsConfig = DEFAULT_RESERVED_BANDS_CONFIG
 ): ReservedBands {
   const isPortrait = viewportHeight >= viewportWidth;
@@ -95,8 +108,8 @@ export function computeReservedBands(
       viewportWidth <= config.mobileBreakpoint ? config.touchBandPx : config.touchTabletBandPx;
 
     return {
-      reservedTop: config.hudTopPx,
-      reservedBottom: isPlayer && touchControlsVisible ? touchBandPx : 0,
+      reservedTop: positiveOr(measured?.top, config.hudTopPx),
+      reservedBottom: isPlayer && touchControlsVisible ? positiveOr(measured?.bottom, touchBandPx) : 0,
       reservedSides: 0
     };
   }
@@ -113,6 +126,10 @@ export function computeReservedBands(
   }
 
   return { reservedTop: 0, reservedBottom: 0, reservedSides: 0 };
+}
+
+function positiveOr(value: number | undefined, fallback: number) {
+  return value !== undefined && Number.isFinite(value) && value > 0 ? value : fallback;
 }
 
 /**
@@ -132,7 +149,8 @@ export function computeArenaBoardFit(
   // remain the same size when switching modes on the same device.
   const bands = computeReservedBands(viewportWidth, viewportHeight, {
     isPlayer: true,
-    touchControlsVisible: options.touchControlsVisible
+    touchControlsVisible: options.touchControlsVisible,
+    measured: options.measured
   });
   const fit = computeBoardFit(viewportWidth, viewportHeight, boardWidth, boardHeight, {
     reservedWidth: bands.reservedSides,
@@ -180,7 +198,7 @@ export function computeFollowCamera(
   boardHeight: number,
   {
     cellSize,
-    minTilePx = 30,
+    minTilePx = 26,
     minVisibleCols = 11,
     minVisibleRows = 9,
     reserveDesktopHud = false,

@@ -15,11 +15,22 @@ function arenaCanvas(page: Page) {
   return page.getByRole("region", { name: "Neon Fuse arena" }).locator("canvas");
 }
 
-async function openShell(page: Page) {
+async function openTitle(page: Page) {
   await signIn(page);
   await page.goto("/");
+  await expect(page.getByRole("button", { name: "Quick match" })).toBeVisible();
+}
+
+async function openShell(page: Page) {
+  await openTitle(page);
   await page.getByRole("button", { name: "Quick match" }).click();
   await expect(arenaCanvas(page)).toBeVisible();
+}
+
+// The in-arena mode pill. Phones hide it (the title screen picks modes there),
+// but it still reports the current mode.
+function modePill(page: Page, label: string) {
+  return page.locator(".command-row .command-button", { hasText: label });
 }
 
 async function openMenuItem(page: Page, label: string) {
@@ -48,7 +59,7 @@ test.describe("game shell", () => {
 
     await solo.getByRole("button", { name: "Quick match" }).click();
     await expect(arenaCanvas(page)).toBeVisible();
-    await expect(page.getByRole("button", { name: "Versus" })).toHaveAttribute("aria-pressed", "true");
+    await expect(modePill(page, "Versus")).toHaveAttribute("aria-pressed", "true");
 
     await openMenuItem(page, "Main menu");
     await expect(page.getByRole("button", { name: "Quick match" })).toBeVisible();
@@ -84,7 +95,7 @@ test.describe("game shell", () => {
     await recordRoundStatuses(page);
     await openShell(page);
 
-    await expect(page.getByRole("button", { name: "Versus" })).toHaveAttribute("aria-pressed", "true");
+    await expect(modePill(page, "Versus")).toHaveAttribute("aria-pressed", "true");
     await expect.poll(() => roundStatuses(page), { timeout: 60_000 }).toContain("Live");
     // Each tick lasts 650ms of arena time, so check the recorded sequence rather than
     // racing the banner: it counted down 3-2-1 under "Get ready" before going live.
@@ -106,7 +117,7 @@ test.describe("game shell", () => {
   });
 
   test("Versus opens an opponent picker and starts a fight with the chosen bot", async ({ page }) => {
-    await openShell(page);
+    await openTitle(page);
 
     await page.getByRole("button", { name: "Versus" }).click();
     const versus = page.getByRole("dialog", { name: "Versus" });
@@ -121,7 +132,7 @@ test.describe("game shell", () => {
     await versus.getByRole("button", { name: "Fight Volt Warden" }).click();
 
     await expect(versus).toBeHidden();
-    await expect(page.getByRole("button", { name: "Versus" })).toHaveAttribute("aria-pressed", "true");
+    await expect(modePill(page, "Versus")).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator(".key-chip", { hasText: "Goal" })).toContainText("Blast Volt Warden");
   });
 
@@ -132,7 +143,7 @@ test.describe("game shell", () => {
         JSON.stringify({ stages: { "2-3": { stars: 1, bestTimeMs: 90_000 } } })
       );
     });
-    await openShell(page);
+    await openTitle(page);
 
     await page.getByRole("button", { name: "Versus" }).click();
     const versus = page.getByRole("dialog", { name: "Versus" });
@@ -176,17 +187,17 @@ test.describe("game shell", () => {
   });
 
   test("Bot Skirmish swaps the player loadout for bot readouts", async ({ page }) => {
-    await openShell(page);
+    await openTitle(page);
 
-    await page.getByRole("button", { name: /Skirmish/ }).click();
+    await page.getByRole("button", { name: "Bot Skirmish" }).click();
 
-    await expect(page.getByRole("button", { name: /Skirmish/ })).toHaveAttribute("aria-pressed", "true");
+    await expect(modePill(page, "Skirmish")).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator(".bot-hud-chip")).toHaveCount(2);
     await expect(page.locator(".hud-chip", { hasText: "Bombs" })).toHaveCount(0);
   });
 
   test("Campaign opens on stage 1-1, keeps 1-2 locked, and starts the stage", async ({ page }) => {
-    await openShell(page);
+    await openTitle(page);
 
     await page.getByRole("button", { name: "Campaign" }).click();
 
@@ -208,14 +219,14 @@ test.describe("game shell", () => {
     await campaign.getByRole("button", { name: "Start stage" }).click();
 
     await expect(campaign).toBeHidden();
-    await expect(page.getByRole("button", { name: "Campaign" })).toHaveAttribute("aria-pressed", "true");
+    await expect(modePill(page, "Campaign")).toHaveAttribute("aria-pressed", "true");
     const stageChip = page.locator(".hud-chip-stage");
     await expect(stageChip).toContainText("Stage 1-1");
     await expect(stageChip).toContainText("Fuse Rush");
   });
 
   test("Act 2 stays locked until Act 1 is cleared", async ({ page }) => {
-    await openShell(page);
+    await openTitle(page);
 
     await page.getByRole("button", { name: "Campaign" }).click();
     const campaign = page.getByRole("dialog", { name: "Campaign" });
@@ -248,7 +259,7 @@ test.describe("game shell", () => {
         })
       );
     });
-    await openShell(page);
+    await openTitle(page);
 
     await page.getByRole("button", { name: "Campaign" }).click();
     const campaign = page.getByRole("dialog", { name: "Campaign" });
@@ -271,7 +282,7 @@ test.describe("game shell", () => {
         JSON.stringify({ stages: Object.fromEntries(ids.map((id) => [id, cleared])) })
       );
     });
-    await openShell(page);
+    await openTitle(page);
 
     await page.getByRole("button", { name: "Campaign" }).click();
     const campaign = page.getByRole("dialog", { name: "Campaign" });
