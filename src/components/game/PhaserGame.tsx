@@ -13,6 +13,7 @@ import type { GameMode } from "@/game/modes";
 import type { Direction } from "@/game/simulation/arena";
 import type { BotSelection } from "@/game/simulation/bots";
 import type { CampaignStageId } from "@/game/simulation/campaign";
+import type { MeasuredBands } from "@/game/simulation/layout";
 import type { PlayerLoadout, PowerupDropRates } from "@/game/simulation/powerups";
 
 type Loadout = PlayerLoadout;
@@ -43,6 +44,8 @@ type PhaserGameProps = {
   showBlastZones?: boolean;
   powerupDropRates: PowerupDropRates;
   touchControlsEnabled?: boolean;
+  /** The HUD and touch-control bands the shell measured, so the board fits between them. */
+  measuredBands?: MeasuredBands;
   onRoundStatusChange?: (status: string) => void;
   onLoadoutChange?: (loadout: Loadout) => void;
   onBotHudChange?: (bots: BotHudState[]) => void;
@@ -58,6 +61,7 @@ export function PhaserGame({
   showBlastZones = false,
   powerupDropRates,
   touchControlsEnabled = false,
+  measuredBands,
   onRoundStatusChange,
   onLoadoutChange,
   onBotHudChange,
@@ -217,15 +221,18 @@ export function PhaserGame({
     const layout = game.registry.get("touchControlsLayout") as TouchControlsLayoutState | undefined;
     if (layout) {
       layout.enabled = touchControlsEnabled;
+      layout.measured = measuredBands;
     } else {
       game.registry.set("touchControlsLayout", {
-        enabled: touchControlsEnabled
+        enabled: touchControlsEnabled,
+        measured: measuredBands
       } satisfies TouchControlsLayoutState);
     }
 
+    // scale.resize fires the RESIZE event ArenaScene re-frames the board on.
     const visibleHeight = window.visualViewport?.height ?? window.innerHeight;
     game.scale.resize(host.clientWidth, visibleHeight);
-  }, [touchControlsEnabled]);
+  }, [touchControlsEnabled, measuredBands]);
 
   // Keep the layout + Phaser canvas sized to the VISIBLE viewport. iOS Safari's
   // 100vh includes the area behind the dynamic toolbars and does not fire a

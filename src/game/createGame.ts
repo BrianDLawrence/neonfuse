@@ -7,6 +7,7 @@ import { DEFAULT_GAME_MODE, type GameMode } from "./modes";
 import type { Direction } from "./simulation/arena";
 import type { BotId, BotSelection } from "./simulation/bots";
 import type { CampaignStageId } from "./simulation/campaign";
+import type { MeasuredBands } from "./simulation/layout";
 import type { PlayerLoadout, PowerupDropRates, SpecialPowerupType } from "./simulation/powerups";
 import type { ScoreWinner } from "./simulation/scoring";
 
@@ -16,6 +17,8 @@ export type TouchInputState = {
 
 export type TouchControlsLayoutState = {
   enabled: boolean;
+  /** The HUD and touch-control bands as laid out by the page; see MeasuredBands. */
+  measured?: MeasuredBands;
 };
 
 export type BotHudState = {

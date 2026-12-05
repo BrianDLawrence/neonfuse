@@ -300,10 +300,24 @@ device's first visit, How to play opens over the title screen.
 - Campaign is the primary (non-`secondary`) button and opens the Campaign
   screen. "Local Match" becomes **Versus** and opens the opponent picker instead
   of starting immediately.
-- Compact labels for phones: `Campaign`, `Versus`, `Skirmish`, `Friend`. Four
-  segmented pills at ≤760px must be checked on a real 360px viewport. If they
-  don't fit, Friend moves into `ShellMenu`, the tier the UI skill prescribes for
-  less urgent destinations.
+- Phones (≤760px) don't draw the row: the title screen picks the mode there,
+  and **Main menu** returns to it. The top-right keeps only the avatar and Menu.
+  The row stays in the DOM, so it still reports the current mode.
+
+### Phone arena layout
+
+- Bombs, Blast and Speed chips show icon and number; the word stays for screen
+  readers.
+- Safe areas come from the `--safe-*` tokens in `globals.css`. They prefer
+  Discord's `--discord-safe-area-inset-*` variables, because `env()` doesn't
+  reach the Activity's iframe in Discord's mobile app, and fall back to `env()`.
+- `GameShell` measures how far the HUD reaches down and the touch controls reach
+  up (`useMeasuredBands`) and passes them to Phaser as
+  `touchControlsLayout.measured`. `computeReservedBands` uses them in portrait
+  instead of its fixed fallbacks, so chips that wrap, the D-pad's real size and
+  the safe areas never cover the board. With those bands and a 26px minimum
+  tile, the standard 13×11 board shows whole on 360px-wide phones; only Act 3's
+  bigger boards follow the player.
 
 ### Campaign screen (dialog)
 

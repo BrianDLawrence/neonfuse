@@ -170,7 +170,7 @@ export function PartyLobby({ snapshot, notice, canReady, status, onReady, onRetr
             {ready ? "Cancel ready" : seriesOver ? "Rematch" : between ? "Next round" : "Ready"}
           </button>
         )}
-        <button className="command-button secondary" onClick={onLeave} type="button">Back to local play</button>
+        <button className="command-button secondary" onClick={onLeave} type="button">Back to menu</button>
       </div>
     </section>
   );

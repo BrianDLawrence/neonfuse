@@ -88,6 +88,35 @@ describe("computeBoardFit", () => {
 });
 
 describe("computeReservedBands", () => {
+  it("uses the measured HUD and D-pad bands on a portrait phone when the page reports them", () => {
+    expect(
+      computeReservedBands(375, 667, {
+        isPlayer: true,
+        touchControlsVisible: true,
+        measured: { top: 96, bottom: 244 }
+      })
+    ).toEqual({ reservedTop: 96, reservedBottom: 244, reservedSides: 0 });
+  });
+
+  it("falls back to the fixed bands for a missing or unusable measurement", () => {
+    expect(
+      computeReservedBands(375, 667, {
+        isPlayer: true,
+        touchControlsVisible: true,
+        measured: { top: 0, bottom: Number.NaN }
+      })
+    ).toEqual({ reservedTop: 120, reservedBottom: 176, reservedSides: 0 });
+  });
+
+  it("ignores a measured D-pad band while watching and on desktop", () => {
+    expect(
+      computeReservedBands(375, 667, { isPlayer: false, touchControlsVisible: true, measured: { top: 96, bottom: 244 } })
+    ).toEqual({ reservedTop: 96, reservedBottom: 0, reservedSides: 0 });
+    expect(
+      computeReservedBands(1280, 720, { isPlayer: true, touchControlsVisible: false, measured: { top: 96, bottom: 244 } })
+    ).toEqual({ reservedTop: 0, reservedBottom: 0, reservedSides: 0 });
+  });
+
   it("reserves a top HUD band + bottom D-pad band on a portrait phone (playing)", () => {
     expect(
       computeReservedBands(390, 640, {
@@ -322,6 +351,17 @@ describe("computeFollowCamera", () => {
     expect(plan.mode).toBe("follow");
     expect(plan.zoom).toBe(1);
     expect(plan.reservedBottom).toBe(DESKTOP_HUD_BANDS.bottom);
+  });
+
+  it("shows the standard board whole between the measured bands on small phones", () => {
+    for (const [width, height] of [[360, 740], [375, 667]]) {
+      const measured = { top: 96, bottom: 244 };
+      const plan = computeFollowCamera(width, height, ...board(13, 11), { cellSize: CELL, touchControlsVisible: true, measured });
+
+      expect(plan.mode).toBe("fit");
+      expect(13 * CELL * plan.zoom).toBeLessThanOrEqual(width + 0.001);
+      expect(11 * CELL * plan.zoom).toBeLessThanOrEqual(height - measured.top - measured.bottom + 0.001);
+    }
   });
 
   it("follows the player on a phone once the board would shrink below a readable tile", () => {

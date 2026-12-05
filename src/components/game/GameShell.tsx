@@ -30,6 +30,7 @@ import { BUILTIN_MUSIC_TRACKS } from "@/audio/musicTracks";
 import type { MusicTrack } from "@/audio/types";
 import type { BotHudState, RoundCompletePayload } from "@/game/createGame";
 import { DEFAULT_GAME_MODE, hasHumanPlayer, type GameMode } from "@/game/modes";
+import type { MeasuredBands } from "@/game/simulation/layout";
 import {
   EMPTY_CAMPAIGN_PROGRESS,
   applyStageResult,
@@ -217,6 +218,71 @@ function useTouchControlsEnabled() {
   return enabled;
 }
 
+// A little air between the board and the HUD or the D-pad.
+const BAND_GAP_PX = 6;
+
+/**
+ * Measures how far the HUD reaches down from the top and how far the touch
+ * controls reach up from the bottom, so the arena fits the board between them
+ * whatever the chips wrap to, the D-pad's size or the phone's safe areas. The
+ * D-pad band is remembered while no D-pad shows (Bot Skirmish), so the board
+ * keeps its size from mode to mode.
+ */
+function useMeasuredBands(active: boolean, controlsKey: string) {
+  const frameRef = useRef<HTMLElement | null>(null);
+  const hudTopRef = useRef<HTMLDivElement | null>(null);
+  const matchActionsRef = useRef<HTMLElement | null>(null);
+  const touchControlsRef = useRef<HTMLElement | null>(null);
+  const lastBottomRef = useRef<number | undefined>(undefined);
+  const [bands, setBands] = useState<MeasuredBands | undefined>(undefined);
+
+  useEffect(() => {
+    const frame = frameRef.current;
+
+    if (!active || !frame || typeof ResizeObserver === "undefined") {
+      return undefined;
+    }
+
+    const measure = () => {
+      const frameRect = frame.getBoundingClientRect();
+      const visible = (element: Element | null) => {
+        const rect = element?.getBoundingClientRect();
+        return rect && rect.width > 0 && rect.height > 0 ? rect : null;
+      };
+      // The HUD band ends at the lowest top-anchored element: the chips, or the
+      // menu corner when it sits at the top (phones).
+      const topEdges = [visible(hudTopRef.current), visible(matchActionsRef.current)]
+        .filter((rect): rect is DOMRect => rect !== null && rect.top - frameRect.top < frameRect.height / 2)
+        .map((rect) => rect.bottom - frameRect.top);
+      const touchChildren = Array.from(touchControlsRef.current?.children ?? []);
+      const pad = visible(touchControlsRef.current?.querySelector(".touch-pad") ?? null);
+      const controlTops = touchChildren
+        .map((child) => visible(child))
+        .filter((rect): rect is DOMRect => rect !== null)
+        .map((rect) => frameRect.bottom - rect.top);
+
+      if (pad && controlTops.length > 0) {
+        lastBottomRef.current = Math.ceil(Math.max(...controlTops) + BAND_GAP_PX);
+      }
+
+      const top = topEdges.length > 0 ? Math.ceil(Math.max(...topEdges) + BAND_GAP_PX) : undefined;
+      const bottom = lastBottomRef.current;
+      setBands((current) => (current?.top === top && current?.bottom === bottom ? current : { top, bottom }));
+    };
+
+    const observer = new ResizeObserver(measure);
+    for (const element of [frame, hudTopRef.current, matchActionsRef.current, touchControlsRef.current]) {
+      if (element) observer.observe(element);
+    }
+    for (const child of Array.from(touchControlsRef.current?.children ?? [])) observer.observe(child);
+    measure();
+
+    return () => observer.disconnect();
+  }, [active, controlsKey]);
+
+  return { bands, frameRef, hudTopRef, matchActionsRef, touchControlsRef };
+}
+
 export function GameShell({
   accountName,
   activityAuth,
@@ -295,6 +361,12 @@ export function GameShell({
   const profileSaveSequenceRef = useRef(0);
   const selectedBotProfile = BOT_PROFILES[selectedBotInfo];
   const touchControlsEnabled = useTouchControlsEnabled();
+  // Re-measure when the touch controls change shape: the D-pad comes and goes
+  // with the player, and Remote adds a Detonate button.
+  const { bands: measuredBands, frameRef, hudTopRef, matchActionsRef, touchControlsRef } = useMeasuredBands(
+    inArena,
+    `${hasHumanPlayer(modeCommand.mode)}:${perks.includes("remote")}`
+  );
 
   useEffect(() => {
     visitorIdRef.current = visitorId;
@@ -1013,7 +1085,7 @@ export function GameShell({
   if (friendMatch) return <DuelGame activityAuth={activityAuth} key={friendMatch} mode={friendMatch} onLeave={handleLeaveFriendMatch} />;
 
   return (
-    <main className="app-frame" data-touch-controls={touchControlsEnabled ? "true" : "false"}>
+    <main className="app-frame" data-touch-controls={touchControlsEnabled ? "true" : "false"} ref={frameRef}>
       {inArena ? (
         <section className="game-stage" aria-label="Neon Fuse arena">
           <PhaserGame
@@ -1023,6 +1095,7 @@ export function GameShell({
             modeCommand={modeCommand}
             powerupDropRates={powerupDropRates}
             touchControlsEnabled={touchControlsEnabled}
+            measuredBands={measuredBands}
             onRoundStatusChange={setRoundStatus}
             onLoadoutChange={handleLoadoutChange}
             onBotHudChange={setBotHud}
@@ -1036,7 +1109,7 @@ export function GameShell({
       <div className="hud" aria-hidden="false">
         {inArena ? (
           <>
-            <div className="hud-top">
+            <div className="hud-top" ref={hudTopRef}>
               <div className="brand-lockup">
                 <h1>Neon Fuse</h1>
                 <p>Plant. Run. Light up the grid.</p>
@@ -1062,21 +1135,21 @@ export function GameShell({
                     <div className="hud-chip">
                       <span className="metric-label">
                         <i className="stat-icon stat-icon-bomb" aria-hidden="true" />
-                        Bombs
+                        <span className="metric-label-text">Bombs</span>
                       </span>
                       <strong>{bombs}</strong>
                     </div>
                     <div className="hud-chip">
                       <span className="metric-label">
                         <i className="stat-icon stat-icon-blast" aria-hidden="true" />
-                        Blast
+                        <span className="metric-label-text">Blast</span>
                       </span>
                       <strong>{blast}</strong>
                     </div>
                     <div className="hud-chip">
                       <span className="metric-label">
                         <i className="stat-icon stat-icon-speed" aria-hidden="true" />
-                        Speed
+                        <span className="metric-label-text">Speed</span>
                       </span>
                       <strong>{speed}</strong>
                     </div>
@@ -1123,7 +1196,7 @@ export function GameShell({
               status={roundStatus}
             />
 
-            <aside className="match-actions" aria-label="Match actions">
+            <aside className="match-actions" aria-label="Match actions" ref={matchActionsRef}>
               <div className="command-row" role="group" aria-label="Match mode">
                 <button
                   aria-haspopup="dialog"
@@ -1577,7 +1650,7 @@ export function GameShell({
               <span className="key-chip">{showBlastZones || !playerOnBoard ? "Pulsing tiles: about to blow" : "Vision shows blast zones"}</span>
             </div>
 
-            <aside className="touch-controls" aria-label="Touch controls">
+            <aside className="touch-controls" aria-label="Touch controls" ref={touchControlsRef}>
               {playerOnBoard ? (
                 <div className="touch-pad" role="group" aria-label="Move">
                   {TOUCH_DIRECTIONS.map(({ dir, label, glyph }) => (
