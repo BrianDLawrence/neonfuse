@@ -41,8 +41,7 @@ function primaryButton(app: FrameLocator) {
 }
 
 async function enterParty(client: ActivityClient) {
-  await client.app.getByRole("button", { name: "Menu" }).click({ timeout: 15_000 });
-  await client.app.locator(".shell-menu-item", { hasText: "Party Brawl" }).click();
+  await client.app.getByRole("button", { name: "Party Brawl" }).click({ timeout: 15_000 });
   await expect(client.app.getByRole("heading", { name: "Party Brawl" })).toBeVisible();
 }
 

@@ -281,7 +281,19 @@ score for the personal-best line.
 The design pass follows `/neon-fuse-ui`. Everything uses the existing `:root`
 tokens; no new color token is needed, and stars use `--amber`.
 
-### Entry point: mode row
+### Entry point: title screen
+
+Sign-in lands on a title screen (`TitleScreen.tsx`), not in a round. The arena
+(`PhaserGame`) only mounts once a mode is picked, so nothing counts down behind
+the menu. Friend modes lead as two large tiles (**Play with a friend**, **Party
+Brawl**); the solo modes follow as rows: **Quick match** (Versus against the
+slot A bot, straight away), **Versus**, **Campaign**, **Daily Fuse** and **Bot
+Skirmish**. Versus, Campaign and Daily Fuse open their dialogs over the title
+screen and enter the arena when a fight starts. **Main menu** in `ShellMenu`
+unmounts the arena and returns here, as does leaving a friend lobby. On a
+device's first visit, How to play opens over the title screen.
+
+### In-arena mode row
 
 `.command-row` becomes **Campaign · Versus · Skirmish · Friend**.
 

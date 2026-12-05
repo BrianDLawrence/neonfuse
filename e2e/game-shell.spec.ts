@@ -11,10 +11,15 @@ async function pinDailyClock(page: Page) {
   await page.clock.setFixedTime(new Date(`${DAILY_DAY}T15:00:00Z`));
 }
 
+function arenaCanvas(page: Page) {
+  return page.getByRole("region", { name: "Neon Fuse arena" }).locator("canvas");
+}
+
 async function openShell(page: Page) {
   await signIn(page);
   await page.goto("/");
-  await expect(page.getByRole("region", { name: "Neon Fuse arena" }).locator("canvas")).toBeVisible();
+  await page.getByRole("button", { name: "Quick match" }).click();
+  await expect(arenaCanvas(page)).toBeVisible();
 }
 
 async function openMenuItem(page: Page, label: string) {
@@ -27,6 +32,51 @@ function statusChip(page: Page) {
 }
 
 test.describe("game shell", () => {
+  test("the title screen waits for a choice before any round starts", async ({ page }) => {
+    await signIn(page);
+    await page.goto("/");
+
+    await expect(page.getByRole("heading", { name: "Neon Fuse", level: 1 })).toBeVisible();
+    const friends = page.getByRole("region", { name: "With friends" });
+    await expect(friends.getByRole("button", { name: "Play with a friend" })).toBeVisible();
+    await expect(friends.getByRole("button", { name: "Party Brawl" })).toBeVisible();
+    const solo = page.getByRole("region", { name: "Solo" });
+    await expect(solo.getByRole("button")).toHaveText([/Quick match/, /Versus/, /Campaign/, /Daily Fuse/, /Bot Skirmish/]);
+    // Nothing runs behind the menu: no arena, no countdown.
+    await expect(page.getByRole("region", { name: "Neon Fuse arena" })).toHaveCount(0);
+    await expect(page.locator(".round-banner")).toHaveCount(0);
+
+    await solo.getByRole("button", { name: "Quick match" }).click();
+    await expect(arenaCanvas(page)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Versus" })).toHaveAttribute("aria-pressed", "true");
+
+    await openMenuItem(page, "Main menu");
+    await expect(page.getByRole("button", { name: "Quick match" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Neon Fuse arena" })).toHaveCount(0);
+  });
+
+  test("a dialog opened from the title screen starts its mode", async ({ page }) => {
+    await signIn(page);
+    await page.goto("/");
+
+    await page.getByRole("button", { name: "Versus" }).click();
+    const versus = page.getByRole("dialog", { name: "Versus" });
+    await versus.getByRole("group", { name: "Opponents" }).getByRole("button", { name: /Volt Warden/ }).click();
+    await versus.getByRole("button", { name: "Fight Volt Warden" }).click();
+    await expect(arenaCanvas(page)).toBeVisible();
+    await expect(page.locator(".control-strip")).toContainText("Blast Volt Warden");
+  });
+
+  test("Play with a friend opens the lobby from the title screen and Leave comes back", async ({ page }) => {
+    await signIn(page);
+    await page.goto("/");
+
+    await page.getByRole("button", { name: "Play with a friend" }).click();
+    await expect(page.getByRole("heading", { name: "Play with a friend" })).toBeVisible();
+    await page.getByRole("button", { name: "Leave" }).click();
+    await expect(page.getByRole("button", { name: "Quick match" })).toBeVisible();
+  });
+
   test("a local match counts down, goes live, and lets the player plant a bomb", async ({ page }, testInfo) => {
     // The countdown runs on Phaser's game clock, which crawls under CI's software
     // WebGL (each 650ms tick took about 5s on GitHub runners), so allow extra time.
@@ -121,6 +171,7 @@ test.describe("game shell", () => {
     await expect(page.locator(".shell-menu-item", { hasText: "Show blast zones" })).toHaveAttribute("aria-pressed", "true");
     // The setting is kept on this device.
     await page.reload();
+    await page.getByRole("button", { name: "Quick match" }).click();
     await expect(page.locator(".control-strip")).toContainText("Pulsing tiles: about to blow");
   });
 
@@ -301,7 +352,8 @@ test.describe("game shell", () => {
   test("the game menu opens with Escape-to-close and returns focus", async ({ page }) => {
     await openShell(page);
 
-    const menuButton = page.getByRole("button", { name: "Menu" });
+    // Exact, so the open menu's "Main menu" item doesn't match too.
+    const menuButton = page.getByRole("button", { name: "Menu", exact: true });
     await menuButton.click();
     await expect(menuButton).toHaveAttribute("aria-expanded", "true");
     await expect(page.locator(".shell-menu-item").first()).toBeFocused();
@@ -370,13 +422,13 @@ test.describe("game shell", () => {
     await expect(guide).toBeVisible();
     await expect(guide.getByText("Arrow keys or WASD")).toBeVisible();
     await expect(guide.getByText("Touch: D-pad")).toBeVisible();
-    await guide.getByRole("button", { name: "Start the round" }).click();
+    await guide.getByRole("button", { name: "Got it" }).click();
     await expect(guide).toBeHidden();
+    await expect(page.getByRole("button", { name: "Quick match" })).toBeVisible();
 
     // The device now counts as a returning player.
     await page.reload();
-    await expect(page.getByRole("region", { name: "Neon Fuse arena" }).locator("canvas")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Menu" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Quick match" })).toBeVisible();
     await expect(guide).toBeHidden();
   });
 

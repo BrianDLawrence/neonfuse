@@ -43,10 +43,9 @@ function readyButton(app: FrameLocator) {
   return app.locator(".duel-lobby-actions .command-button").first();
 }
 
-// The duel replaces the shell, so there is no need to wait for the shell's own arena to boot.
+// The lobby opens straight from the title screen; the arena never boots.
 async function enterLobby(client: ActivityClient) {
-  await client.app.getByRole("button", { name: "Menu" }).click({ timeout: 15_000 });
-  await client.app.locator(".shell-menu-item", { hasText: "Play with a friend" }).click();
+  await client.app.getByRole("button", { name: "Play with a friend" }).click({ timeout: 15_000 });
   await expect(client.app.getByRole("heading", { name: "Play with a friend" })).toBeVisible();
 }
 
@@ -125,7 +124,7 @@ test.describe("Discord Activity duel", () => {
     await startRound(alice, bob);
 
     await bob.app.locator(".duel-header").getByRole("button", { name: "Leave" }).click();
-    await expect(bob.app.getByRole("region", { name: "Neon Fuse arena" })).toBeVisible();
+    await expect(bob.app.getByRole("button", { name: "Play with a friend" })).toBeVisible();
     await expect(alice.app.locator("#duel-title")).toHaveText("You win!");
     await expect(alice.app.locator(".duel-copy")).toHaveText("A player left or could not reconnect.");
   });

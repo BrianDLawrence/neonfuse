@@ -22,8 +22,8 @@ const PERKS: ReadonlyArray<{ icon: string; name: string; effect: string }> = [
 ];
 
 /**
- * The rules on one screen. It opens by itself on a device's first visit, where
- * closing it starts the round over, and from the menu afterwards.
+ * The rules on one screen. It opens by itself over the title screen on a
+ * device's first visit, and from the menu afterwards.
  */
 export function HowToPlayScreen({
   firstVisit,
@@ -108,7 +108,7 @@ export function HowToPlayScreen({
           </div>
 
           <button className="dialog-close-button" onClick={onClose} ref={closeRef} type="button">
-            {firstVisit ? "Start the round" : "Close"}
+            {firstVisit ? "Got it" : "Close"}
           </button>
         </div>
       </section>

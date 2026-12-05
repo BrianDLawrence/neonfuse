@@ -18,6 +18,7 @@ import { DiscordPartyScreen } from "./DiscordPartyScreen";
 import { PhaserGame, type TouchControlsApi } from "./PhaserGame";
 import { HighScoresScreen, type RoundScoreResult } from "./HighScoresScreen";
 import { HowToPlayScreen } from "./HowToPlayScreen";
+import { TitleScreen } from "./TitleScreen";
 import { MusicScreen } from "./MusicScreen";
 import {
   ProfileAvatar,
@@ -233,6 +234,8 @@ export function GameShell({
 }>) {
   // A friend match replaces the shell: the two-seat duel or the four-fighter Party Brawl.
   const [friendMatch, setFriendMatch] = useState<"duel" | "party" | null>(null);
+  // The title screen shows until a mode is picked; only then does the arena mount and a round start.
+  const [inArena, setInArena] = useState(false);
   const [roundStatus, setRoundStatus] = useState("Warmup");
   const [bombs, setBombs] = useState(1);
   const [blast, setBlast] = useState(2);
@@ -254,7 +257,7 @@ export function GameShell({
   const [botSelection, setBotSelection] = useState<BotSelection>(DEFAULT_BOT_SELECTION);
   const [selectedBotInfo, setSelectedBotInfo] = useState<BotProfileId>(DEFAULT_BOT_SELECTION["bot-a"]);
   const [isAdminOpen, setIsAdminOpen] = useState(false);
-  // "first-visit" opens by itself and starts the round over when it closes.
+  // "first-visit" opens by itself over the title screen.
   const [howToPlay, setHowToPlay] = useState<"closed" | "first-visit" | "menu">("closed");
   const [isBotLabOpen, setIsBotLabOpen] = useState(false);
   const [isMusicOpen, setIsMusicOpen] = useState(false);
@@ -349,15 +352,8 @@ export function GameShell({
 
   const closeHowToPlay = useCallback(() => {
     writeHowToPlaySeen();
-
-    if (howToPlay === "first-visit") {
-      // The round ran on behind the guide, so give a new player a fresh one.
-      setModeCommand((command) => ({ ...command, sequence: command.sequence + 1 }));
-      setRoundStatus("Warmup");
-    }
-
     setHowToPlay("closed");
-  }, [howToPlay]);
+  }, []);
 
   useEffect(() => {
     if (
@@ -713,9 +709,25 @@ export function GameShell({
         sequence: currentCommand.sequence + 1
       }));
       setRoundStatus("Warmup");
+      setInArena(true);
     },
     []
   );
+  // Unmounting the arena ends the round; nothing plays on behind the title screen.
+  const handleReturnToMenu = useCallback(() => {
+    if (resultsTimerRef.current !== null) {
+      window.clearTimeout(resultsTimerRef.current);
+      resultsTimerRef.current = null;
+    }
+    setCampaignResult(null);
+    setDailyResult(null);
+    setRoundStatus("Warmup");
+    setInArena(false);
+  }, []);
+  const handleLeaveFriendMatch = useCallback(() => {
+    setFriendMatch(null);
+    setInArena(false);
+  }, []);
   const handleCampaignStageStart = useCallback(
     (stageId: CampaignStageId) => handleModeStart("campaign", { stageId }),
     [handleModeStart]
@@ -998,228 +1010,254 @@ export function GameShell({
       : "Ready";
   const playerOnBoard = hasHumanPlayer(modeCommand.mode);
 
-  if (friendMatch) return <DuelGame activityAuth={activityAuth} key={friendMatch} mode={friendMatch} onLeave={() => setFriendMatch(null)} />;
+  if (friendMatch) return <DuelGame activityAuth={activityAuth} key={friendMatch} mode={friendMatch} onLeave={handleLeaveFriendMatch} />;
 
   return (
     <main className="app-frame" data-touch-controls={touchControlsEnabled ? "true" : "false"}>
-      <section className="game-stage" aria-label="Neon Fuse arena">
-        <PhaserGame
-          botSelection={botSelection}
-          versusOverclocked={versusOverclocked}
-          showBlastZones={showBlastZones}
-          modeCommand={modeCommand}
-          powerupDropRates={powerupDropRates}
-          touchControlsEnabled={touchControlsEnabled}
-          onRoundStatusChange={setRoundStatus}
-          onLoadoutChange={handleLoadoutChange}
-          onBotHudChange={setBotHud}
-          onMatchStatsChange={handleMatchStatsChange}
-          onRoundComplete={handleRoundComplete}
-          onRegisterTouchControls={handleRegisterTouchControls}
-        />
-      </section>
+      {inArena ? (
+        <section className="game-stage" aria-label="Neon Fuse arena">
+          <PhaserGame
+            botSelection={botSelection}
+            versusOverclocked={versusOverclocked}
+            showBlastZones={showBlastZones}
+            modeCommand={modeCommand}
+            powerupDropRates={powerupDropRates}
+            touchControlsEnabled={touchControlsEnabled}
+            onRoundStatusChange={setRoundStatus}
+            onLoadoutChange={handleLoadoutChange}
+            onBotHudChange={setBotHud}
+            onMatchStatsChange={handleMatchStatsChange}
+            onRoundComplete={handleRoundComplete}
+            onRegisterTouchControls={handleRegisterTouchControls}
+          />
+        </section>
+      ) : null}
 
       <div className="hud" aria-hidden="false">
-        <div className="hud-top">
-          <div className="brand-lockup">
-            <h1>Neon Fuse</h1>
-            <p>Plant. Run. Light up the grid.</p>
-          </div>
+        {inArena ? (
+          <>
+            <div className="hud-top">
+              <div className="brand-lockup">
+                <h1>Neon Fuse</h1>
+                <p>Plant. Run. Light up the grid.</p>
+              </div>
 
-          <div className="hud-cluster">
-            <div className="hud-chip">
-              <span>Status</span>
-              <strong>{roundStatus}</strong>
-            </div>
-            {modeCommand.mode === "bot-skirmish" ? (
-              botHud.map((bot) => (
-                <div className="hud-chip bot-hud-chip" key={bot.id}>
-                  <span>{bot.alive ? bot.name : `${bot.name} Down`}</span>
-                  <strong>
-                    B{bot.bombs} / R{bot.blast} / S{bot.speed}
-                    {bot.perks.length > 0 ? <PerkIcons perks={bot.perks} /> : null}
-                  </strong>
-                </div>
-              ))
-            ) : (
-              <>
+              <div className="hud-cluster">
                 <div className="hud-chip">
-                  <span className="metric-label">
-                    <i className="stat-icon stat-icon-bomb" aria-hidden="true" />
-                    Bombs
-                  </span>
-                  <strong>{bombs}</strong>
+                  <span>Status</span>
+                  <strong>{roundStatus}</strong>
                 </div>
-                <div className="hud-chip">
-                  <span className="metric-label">
-                    <i className="stat-icon stat-icon-blast" aria-hidden="true" />
-                    Blast
-                  </span>
-                  <strong>{blast}</strong>
-                </div>
-                <div className="hud-chip">
-                  <span className="metric-label">
-                    <i className="stat-icon stat-icon-speed" aria-hidden="true" />
-                    Speed
-                  </span>
-                  <strong>{speed}</strong>
-                </div>
-                <PerksChip perks={perks} />
-                {campaignStage || dailyChallenge ? (
+                {modeCommand.mode === "bot-skirmish" ? (
+                  botHud.map((bot) => (
+                    <div className="hud-chip bot-hud-chip" key={bot.id}>
+                      <span>{bot.alive ? bot.name : `${bot.name} Down`}</span>
+                      <strong>
+                        B{bot.bombs} / R{bot.blast} / S{bot.speed}
+                        {bot.perks.length > 0 ? <PerkIcons perks={bot.perks} /> : null}
+                      </strong>
+                    </div>
+                  ))
+                ) : (
                   <>
-                    {campaignStage ? (
-                      <div className="hud-chip hud-chip-stage">
-                        <span>Stage {campaignStage.id}</span>
-                        <strong>{campaignStage.bots.length > 1 ? campaignStage.title : opponentProfile.name}</strong>
-                      </div>
-                    ) : null}
-                    {dailyChallenge ? (
-                      <div className="hud-chip hud-chip-stage hud-chip-daily">
-                        <span>Daily Fuse</span>
-                        <strong>{dailyChallenge.modifier.label}</strong>
-                      </div>
-                    ) : null}
-                    {scriptedBotCount > 1 ? (
-                      <div className="hud-chip hud-chip-bots">
-                        <span>Bots</span>
+                    <div className="hud-chip">
+                      <span className="metric-label">
+                        <i className="stat-icon stat-icon-bomb" aria-hidden="true" />
+                        Bombs
+                      </span>
+                      <strong>{bombs}</strong>
+                    </div>
+                    <div className="hud-chip">
+                      <span className="metric-label">
+                        <i className="stat-icon stat-icon-blast" aria-hidden="true" />
+                        Blast
+                      </span>
+                      <strong>{blast}</strong>
+                    </div>
+                    <div className="hud-chip">
+                      <span className="metric-label">
+                        <i className="stat-icon stat-icon-speed" aria-hidden="true" />
+                        Speed
+                      </span>
+                      <strong>{speed}</strong>
+                    </div>
+                    <PerksChip perks={perks} />
+                    {campaignStage || dailyChallenge ? (
+                      <>
+                        {campaignStage ? (
+                          <div className="hud-chip hud-chip-stage">
+                            <span>Stage {campaignStage.id}</span>
+                            <strong>{campaignStage.bots.length > 1 ? campaignStage.title : opponentProfile.name}</strong>
+                          </div>
+                        ) : null}
+                        {dailyChallenge ? (
+                          <div className="hud-chip hud-chip-stage hud-chip-daily">
+                            <span>Daily Fuse</span>
+                            <strong>{dailyChallenge.modifier.label}</strong>
+                          </div>
+                        ) : null}
+                        {scriptedBotCount > 1 ? (
+                          <div className="hud-chip hud-chip-bots">
+                            <span>Bots</span>
+                            <strong>
+                              {botHud.filter((bot) => bot.alive).length}/{botHud.length}
+                            </strong>
+                          </div>
+                        ) : null}
+                      </>
+                    ) : (
+                      <div className="hud-chip hud-chip-record">
+                        <span>Record</span>
                         <strong>
-                          {botHud.filter((bot) => bot.alive).length}/{botHud.length}
+                          {wins}-{losses}
                         </strong>
                       </div>
-                    ) : null}
+                    )}
                   </>
-                ) : (
-                  <div className="hud-chip hud-chip-record">
-                    <span>Record</span>
-                    <strong>
-                      {wins}-{losses}
-                    </strong>
-                  </div>
                 )}
-              </>
-            )}
-          </div>
-        </div>
+              </div>
+            </div>
 
-        <RoundBanner
-          clearedLabel={campaignStage ? `Stage ${campaignStage.id}` : dailyChallenge ? "Daily Fuse" : undefined}
-          opponent={opponentProfile}
-          status={roundStatus}
-        />
-
-        <aside className="match-actions" aria-label="Match actions">
-          <div className="command-row" role="group" aria-label="Match mode">
-            <button
-              aria-haspopup="dialog"
-              aria-pressed={modeCommand.mode === "campaign"}
-              className="command-button"
-              onClick={() => setIsCampaignOpen(true)}
-              type="button"
-            >
-              <span className="label-full">Campaign</span>
-              <span className="label-compact">Campaign</span>
-            </button>
-            <button
-              aria-haspopup="dialog"
-              aria-pressed={modeCommand.mode === "player-vs-bot"}
-              className="command-button secondary"
-              onClick={() => setIsVersusOpen(true)}
-              type="button"
-            >
-              <span className="label-full">Versus</span>
-              <span className="label-compact">Versus</span>
-            </button>
-            <button
-              aria-pressed={modeCommand.mode === "bot-skirmish"}
-              className="command-button secondary"
-              onClick={() => handleModeStart("bot-skirmish")}
-              type="button"
-            >
-              <span className="label-full">Bot Skirmish</span>
-              <span className="label-compact">Skirmish</span>
-            </button>
-            <button
-              aria-pressed={false}
-              className="command-button secondary command-button-friend"
-              onClick={() => setFriendMatch("duel")}
-              type="button"
-            >
-              <span className="label-full">Play with a friend</span>
-              <span className="label-compact">Friend</span>
-            </button>
-          </div>
-          <nav className="match-links" aria-label="Game menu">
-            <button
-              aria-pressed={musicEnabled}
-              className="admin-link hud-link-button music-toggle-button match-link-secondary"
-              onClick={handleMusicToggle}
-              type="button"
-            >
-              Music {musicEnabled ? "On" : "Off"}
-            </button>
-            <a className="admin-link match-link-secondary" href="#music" onClick={handleMusicLinkClick}>
-              Tracks
-            </a>
-            <button
-              aria-haspopup="dialog"
-              className="admin-link hud-link-button daily-link match-link-secondary"
-              data-cleared={todayKey ? isDailyCleared(dailyProgress, todayKey) : false}
-              onClick={handleOpenDaily}
-              type="button"
-            >
-              Daily Fuse
-            </button>
-            <a className="admin-link match-link-secondary" href="#high-scores" onClick={handleHighScoresLinkClick}>
-              High Scores
-            </a>
-            <a className="admin-link match-link-secondary" href="#bot-lab" onClick={handleBotLabLinkClick}>
-              Bots
-            </a>
-            {connectionLabel && activityAuth && onInviteFriends ? (
-              <button
-                aria-haspopup="dialog"
-                className="admin-link hud-link-button account-name account-context match-link-secondary"
-                onClick={() => setIsPartyOpen(true)}
-                type="button"
-              >
-                {connectionLabel}
-              </button>
-            ) : null}
-            <button
-              aria-haspopup="dialog"
-              className="profile-trigger"
-              onClick={() => setIsProfileOpen(true)}
-              title={`Open ${profileDisplayName}'s profile`}
-              type="button"
-            >
-              <ProfileAvatar
-                avatarUrl={playerProfile?.identity.avatarUrl}
-                name={profileDisplayName}
-                size="small"
-              />
-              <span>{profileDisplayName}</span>
-            </button>
-            <ShellMenu
-              items={[
-                { label: "How to play", onSelect: () => setHowToPlay("menu") },
-                { label: "Daily Fuse", onSelect: handleOpenDaily, status: dailyMenuStatus },
-                { label: "Profile", onSelect: () => setIsProfileOpen(true) },
-                { label: "Play with a friend", onSelect: () => setFriendMatch("duel") },
-                { label: "Party Brawl", onSelect: () => setFriendMatch("party") },
-                ...(connectionLabel && activityAuth && onInviteFriends
-                  ? [{ label: "Discord party", onSelect: () => setIsPartyOpen(true) }]
-                  : []),
-                { label: "Music", onSelect: handleMusicToggle, pressed: musicEnabled },
-                { label: "Show blast zones", onSelect: handleBlastZonesToggle, pressed: showBlastZones },
-                { label: "Tracks", onSelect: () => setIsMusicOpen(true) },
-                { label: "High Scores", onSelect: () => setIsHighScoresOpen(true) },
-                { label: "Bots", onSelect: () => setIsBotLabOpen(true) },
-                { label: "Settings", onSelect: () => setIsAdminOpen(true) }
-              ]}
-              onSignOut={() => void onSignOut()}
+            <RoundBanner
+              clearedLabel={campaignStage ? `Stage ${campaignStage.id}` : dailyChallenge ? "Daily Fuse" : undefined}
+              opponent={opponentProfile}
+              status={roundStatus}
             />
-          </nav>
-        </aside>
+
+            <aside className="match-actions" aria-label="Match actions">
+              <div className="command-row" role="group" aria-label="Match mode">
+                <button
+                  aria-haspopup="dialog"
+                  aria-pressed={modeCommand.mode === "campaign"}
+                  className="command-button"
+                  onClick={() => setIsCampaignOpen(true)}
+                  type="button"
+                >
+                  <span className="label-full">Campaign</span>
+                  <span className="label-compact">Campaign</span>
+                </button>
+                <button
+                  aria-haspopup="dialog"
+                  aria-pressed={modeCommand.mode === "player-vs-bot"}
+                  className="command-button secondary"
+                  onClick={() => setIsVersusOpen(true)}
+                  type="button"
+                >
+                  <span className="label-full">Versus</span>
+                  <span className="label-compact">Versus</span>
+                </button>
+                <button
+                  aria-pressed={modeCommand.mode === "bot-skirmish"}
+                  className="command-button secondary"
+                  onClick={() => handleModeStart("bot-skirmish")}
+                  type="button"
+                >
+                  <span className="label-full">Bot Skirmish</span>
+                  <span className="label-compact">Skirmish</span>
+                </button>
+                <button
+                  aria-pressed={false}
+                  className="command-button secondary command-button-friend"
+                  onClick={() => setFriendMatch("duel")}
+                  type="button"
+                >
+                  <span className="label-full">Play with a friend</span>
+                  <span className="label-compact">Friend</span>
+                </button>
+              </div>
+              <nav className="match-links" aria-label="Game menu">
+                <button
+                  aria-pressed={musicEnabled}
+                  className="admin-link hud-link-button music-toggle-button match-link-secondary"
+                  onClick={handleMusicToggle}
+                  type="button"
+                >
+                  Music {musicEnabled ? "On" : "Off"}
+                </button>
+                <a className="admin-link match-link-secondary" href="#music" onClick={handleMusicLinkClick}>
+                  Tracks
+                </a>
+                <button
+                  aria-haspopup="dialog"
+                  className="admin-link hud-link-button daily-link match-link-secondary"
+                  data-cleared={todayKey ? isDailyCleared(dailyProgress, todayKey) : false}
+                  onClick={handleOpenDaily}
+                  type="button"
+                >
+                  Daily Fuse
+                </button>
+                <a className="admin-link match-link-secondary" href="#high-scores" onClick={handleHighScoresLinkClick}>
+                  High Scores
+                </a>
+                <a className="admin-link match-link-secondary" href="#bot-lab" onClick={handleBotLabLinkClick}>
+                  Bots
+                </a>
+                {connectionLabel && activityAuth && onInviteFriends ? (
+                  <button
+                    aria-haspopup="dialog"
+                    className="admin-link hud-link-button account-name account-context match-link-secondary"
+                    onClick={() => setIsPartyOpen(true)}
+                    type="button"
+                  >
+                    {connectionLabel}
+                  </button>
+                ) : null}
+                <button
+                  aria-haspopup="dialog"
+                  className="profile-trigger"
+                  onClick={() => setIsProfileOpen(true)}
+                  title={`Open ${profileDisplayName}'s profile`}
+                  type="button"
+                >
+                  <ProfileAvatar
+                    avatarUrl={playerProfile?.identity.avatarUrl}
+                    name={profileDisplayName}
+                    size="small"
+                  />
+                  <span>{profileDisplayName}</span>
+                </button>
+                <ShellMenu
+                  items={[
+                    { label: "Main menu", onSelect: handleReturnToMenu },
+                    { label: "How to play", onSelect: () => setHowToPlay("menu") },
+                    { label: "Daily Fuse", onSelect: handleOpenDaily, status: dailyMenuStatus },
+                    { label: "Profile", onSelect: () => setIsProfileOpen(true) },
+                    { label: "Play with a friend", onSelect: () => setFriendMatch("duel") },
+                    { label: "Party Brawl", onSelect: () => setFriendMatch("party") },
+                    ...(connectionLabel && activityAuth && onInviteFriends
+                      ? [{ label: "Discord party", onSelect: () => setIsPartyOpen(true) }]
+                      : []),
+                    { label: "Music", onSelect: handleMusicToggle, pressed: musicEnabled },
+                    { label: "Show blast zones", onSelect: handleBlastZonesToggle, pressed: showBlastZones },
+                    { label: "Tracks", onSelect: () => setIsMusicOpen(true) },
+                    { label: "High Scores", onSelect: () => setIsHighScoresOpen(true) },
+                    { label: "Bots", onSelect: () => setIsBotLabOpen(true) },
+                    { label: "Settings", onSelect: () => setIsAdminOpen(true) }
+                  ]}
+                  onSignOut={() => void onSignOut()}
+                />
+              </nav>
+            </aside>
+          </>
+        ) : (
+          <TitleScreen
+            dailyStatus={dailyMenuStatus}
+            inDiscord={Boolean(activityAuth)}
+            onCampaign={() => setIsCampaignOpen(true)}
+            onDaily={handleOpenDaily}
+            onHowToPlay={() => setHowToPlay("menu")}
+            onParty={activityAuth && onInviteFriends ? () => setIsPartyOpen(true) : undefined}
+            onPartyBrawl={() => setFriendMatch("party")}
+            onPlayFriend={() => setFriendMatch("duel")}
+            onProfile={() => setIsProfileOpen(true)}
+            onQuickMatch={() => handleModeStart("player-vs-bot")}
+            onSettings={() => setIsAdminOpen(true)}
+            onSkirmish={() => handleModeStart("bot-skirmish")}
+            onVersus={() => setIsVersusOpen(true)}
+            partyLabel={connectionLabel}
+            playerName={profileDisplayName}
+            quickMatchOpponent={BOT_PROFILES[botSelection["bot-a"]].name}
+          />
+        )}
 
         {isCampaignOpen ? (
           <CampaignScreen
@@ -1513,82 +1551,86 @@ export function GameShell({
           />
         ) : null}
 
-        <div className="control-strip">
-          {playerOnBoard ? (
-            <>
-              <span className="key-chip">Arrow Keys / WASD: Move</span>
-              <span className="key-chip">Space: Bomb</span>
-              {perks.includes("remote") ? <span className="key-chip">E / Shift: Detonate</span> : null}
-            </>
-          ) : (
-            <span className="key-chip">Bot Skirmish: Watch only</span>
-          )}
-          <span className="key-chip">R: Reset</span>
-          <span className="key-chip">
-            Goal:{" "}
-            {campaignStage
-              ? `Clear stage ${campaignStage.id}, par ${formatClock(campaignStage.parTimeMs)}`
-              : dailyChallenge
-                ? `Beat ${dailyOpponentLabel(dailyChallenge)} under ${dailyChallenge.modifier.label}`
-                : modeCommand.mode === "bot-skirmish"
-                ? "Last bot standing"
-                : `Blast ${opponentProfile.name}${versusOverclocked ? " (Overclocked)" : ""}`}
-          </span>
-          <span className="key-chip">{showBlastZones || !playerOnBoard ? "Pulsing tiles: about to blow" : "Vision shows blast zones"}</span>
-        </div>
+        {inArena ? (
+          <>
+            <div className="control-strip">
+              {playerOnBoard ? (
+                <>
+                  <span className="key-chip">Arrow Keys / WASD: Move</span>
+                  <span className="key-chip">Space: Bomb</span>
+                  {perks.includes("remote") ? <span className="key-chip">E / Shift: Detonate</span> : null}
+                </>
+              ) : (
+                <span className="key-chip">Bot Skirmish: Watch only</span>
+              )}
+              <span className="key-chip">R: Reset</span>
+              <span className="key-chip">
+                Goal:{" "}
+                {campaignStage
+                  ? `Clear stage ${campaignStage.id}, par ${formatClock(campaignStage.parTimeMs)}`
+                  : dailyChallenge
+                    ? `Beat ${dailyOpponentLabel(dailyChallenge)} under ${dailyChallenge.modifier.label}`
+                    : modeCommand.mode === "bot-skirmish"
+                    ? "Last bot standing"
+                    : `Blast ${opponentProfile.name}${versusOverclocked ? " (Overclocked)" : ""}`}
+              </span>
+              <span className="key-chip">{showBlastZones || !playerOnBoard ? "Pulsing tiles: about to blow" : "Vision shows blast zones"}</span>
+            </div>
 
-        <aside className="touch-controls" aria-label="Touch controls">
-          {playerOnBoard ? (
-            <div className="touch-pad" role="group" aria-label="Move">
-              {TOUCH_DIRECTIONS.map(({ dir, label, glyph }) => (
+            <aside className="touch-controls" aria-label="Touch controls">
+              {playerOnBoard ? (
+                <div className="touch-pad" role="group" aria-label="Move">
+                  {TOUCH_DIRECTIONS.map(({ dir, label, glyph }) => (
+                    <button
+                      aria-label={label}
+                      className="touch-pad-button"
+                      data-dir={dir}
+                      key={dir}
+                      onPointerCancel={handleTouchDirectionEnd}
+                      onPointerDown={() => handleTouchDirectionStart(dir)}
+                      onPointerLeave={handleTouchDirectionEnd}
+                      onPointerUp={handleTouchDirectionEnd}
+                      type="button"
+                    >
+                      <span aria-hidden="true">{glyph}</span>
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+
+              <div className="touch-action-cluster">
+                {playerOnBoard ? (
+                  <button
+                    aria-label="Plant bomb"
+                    className="touch-button touch-button-bomb"
+                    onPointerDown={handleTouchBomb}
+                    type="button"
+                  >
+                    <span aria-hidden="true">Bomb</span>
+                  </button>
+                ) : null}
+                {playerOnBoard && perks.includes("remote") ? (
+                  <button
+                    aria-label="Detonate remote bomb"
+                    className="touch-button touch-button-detonate"
+                    onPointerDown={handleTouchDetonate}
+                    type="button"
+                  >
+                    <span aria-hidden="true">Detonate</span>
+                  </button>
+                ) : null}
                 <button
-                  aria-label={label}
-                  className="touch-pad-button"
-                  data-dir={dir}
-                  key={dir}
-                  onPointerCancel={handleTouchDirectionEnd}
-                  onPointerDown={() => handleTouchDirectionStart(dir)}
-                  onPointerLeave={handleTouchDirectionEnd}
-                  onPointerUp={handleTouchDirectionEnd}
+                  aria-label="Reset round"
+                  className="touch-button touch-button-reset"
+                  onClick={handleTouchReset}
                   type="button"
                 >
-                  <span aria-hidden="true">{glyph}</span>
+                  <span aria-hidden="true">Reset</span>
                 </button>
-              ))}
-            </div>
-          ) : null}
-
-          <div className="touch-action-cluster">
-            {playerOnBoard ? (
-              <button
-                aria-label="Plant bomb"
-                className="touch-button touch-button-bomb"
-                onPointerDown={handleTouchBomb}
-                type="button"
-              >
-                <span aria-hidden="true">Bomb</span>
-              </button>
-            ) : null}
-            {playerOnBoard && perks.includes("remote") ? (
-              <button
-                aria-label="Detonate remote bomb"
-                className="touch-button touch-button-detonate"
-                onPointerDown={handleTouchDetonate}
-                type="button"
-              >
-                <span aria-hidden="true">Detonate</span>
-              </button>
-            ) : null}
-            <button
-              aria-label="Reset round"
-              className="touch-button touch-button-reset"
-              onClick={handleTouchReset}
-              type="button"
-            >
-              <span aria-hidden="true">Reset</span>
-            </button>
-          </div>
-        </aside>
+              </div>
+            </aside>
+          </>
+        ) : null}
       </div>
     </main>
   );
