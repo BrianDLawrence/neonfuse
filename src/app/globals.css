@@ -63,6 +63,7 @@ h5,
 .admin-link,
 .auth-kicker,
 .auth-legal-links a,
+.crash-details dt,
 .bot-roster-button strong,
 .bot-slot-row,
 .campaign-act-tab strong,
@@ -254,6 +255,62 @@ h5,
   outline: none;
   text-decoration: underline;
   text-underline-offset: 4px;
+}
+
+/* Crash screen (app/error.tsx): the sign-in panel with what broke, ready to
+   screenshot. body never scrolls, so the gate scrolls on short screens. */
+.crash-gate {
+  height: 100vh;
+  height: 100dvh;
+  overflow-y: auto;
+  align-content: safe center;
+}
+
+.crash-panel {
+  box-shadow:
+    0 28px 100px rgba(0, 0, 0, 0.62),
+    0 0 44px rgba(251, 113, 133, 0.16),
+    inset 0 0 30px rgba(34, 211, 238, 0.06);
+}
+
+.crash-details {
+  display: grid;
+  gap: 10px;
+  margin: 22px 0 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(7, 8, 13, 0.6);
+  padding: 14px 16px;
+  text-align: left;
+}
+
+.crash-details div {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: 12px;
+  align-items: baseline;
+}
+
+.crash-details dt {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.crash-details dd {
+  margin: 0;
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.crash-details .crash-message {
+  color: var(--danger);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-weight: 600;
 }
 
 @keyframes auth-pulse {
@@ -4050,6 +4107,10 @@ h5,
 
 .high-score-screen::before {
   --tick: var(--amber);
+}
+
+.crash-panel::before {
+  --tick: var(--danger);
 }
 
 /* Fusebot lineup on the sign-in and loading gates: Spark in the middle,
