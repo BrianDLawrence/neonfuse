@@ -53,7 +53,10 @@ export default function SupportPage() {
       <LegalSection id="data-help" title="Delete or correct account data">
         <ol>
           <li>Open Neon Fuse and sign in through Discord.</li>
-          <li>Open your Fighter Profile from the top-right controls.</li>
+          <li>
+            Open your Fighter Profile: choose Profile on the title screen, or pause a
+            round and choose your name.
+          </li>
           <li>Scroll to Data Controls and choose Delete account data.</li>
           <li>Type the displayed confirmation phrase and confirm.</li>
         </ol>
