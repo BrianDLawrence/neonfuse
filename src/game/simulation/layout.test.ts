@@ -113,7 +113,19 @@ describe("computeReservedBands", () => {
       computeReservedBands(375, 667, { isPlayer: false, touchControlsVisible: true, measured: { top: 96, bottom: 244 } })
     ).toEqual({ reservedTop: 96, reservedBottom: 0, reservedSides: 0 });
     expect(
-      computeReservedBands(1280, 720, { isPlayer: true, touchControlsVisible: false, measured: { top: 96, bottom: 244 } })
+      computeReservedBands(1280, 720, { isPlayer: true, touchControlsVisible: false, measured: { top: 60, bottom: 244 } })
+    ).toEqual({ reservedTop: 60, reservedBottom: 0, reservedSides: 0 });
+  });
+
+  it("keeps the board under the measured HUD strip on desktop and landscape screens", () => {
+    expect(
+      computeReservedBands(1024, 640, { isPlayer: true, touchControlsVisible: false, measured: { top: 58 } })
+    ).toEqual({ reservedTop: 58, reservedBottom: 0, reservedSides: 0 });
+    expect(
+      computeReservedBands(844, 390, { isPlayer: true, touchControlsVisible: true, measured: { top: 44 } })
+    ).toEqual({ reservedTop: 44, reservedBottom: 0, reservedSides: 300 });
+    expect(
+      computeReservedBands(900, 520, { isPlayer: true, touchControlsVisible: false, measured: { top: Number.NaN } })
     ).toEqual({ reservedTop: 0, reservedBottom: 0, reservedSides: 0 });
   });
 
@@ -328,8 +340,8 @@ describe("computeFollowCamera", () => {
     expect(plan.zoom).toBe(1);
   });
 
-  it("shows a large board whole between the desktop HUD rows on a tall screen", () => {
-    const plan = computeFollowCamera(1440, 1000, ...board(25, 19), {
+  it("shows a large board whole under the unmeasured desktop HUD fallback", () => {
+    const plan = computeFollowCamera(1440, 900, ...board(25, 19), {
       cellSize: CELL,
       touchControlsVisible: false,
       reserveDesktopHud: true
@@ -338,19 +350,31 @@ describe("computeFollowCamera", () => {
     expect(plan.mode).toBe("fit");
     expect(plan.reservedTop).toBe(DESKTOP_HUD_BANDS.top);
     expect(plan.zoom * CELL).toBeGreaterThanOrEqual(30);
-    expect(19 * CELL * plan.zoom).toBeLessThanOrEqual(1000 - DESKTOP_HUD_BANDS.top - DESKTOP_HUD_BANDS.bottom + 0.001);
+    expect(19 * CELL * plan.zoom).toBeLessThanOrEqual(900 - DESKTOP_HUD_BANDS.top - DESKTOP_HUD_BANDS.bottom + 0.001);
   });
 
-  it("follows on a laptop when the large board would hide under the desktop HUD", () => {
+  it("shows a large board whole under the slim HUD strip on a laptop", () => {
     const plan = computeFollowCamera(1280, 720, ...board(25, 19), {
+      cellSize: CELL,
+      touchControlsVisible: false,
+      measured: { top: 60 },
+      reserveDesktopHud: true
+    });
+
+    expect(plan.mode).toBe("fit");
+    expect(plan.reservedTop).toBe(60);
+    expect(19 * CELL * plan.zoom).toBeLessThanOrEqual(720 - 60 + 0.001);
+  });
+
+  it("follows on a short window when the large board would shrink past a readable tile", () => {
+    const plan = computeFollowCamera(800, 500, ...board(25, 19), {
       cellSize: CELL,
       touchControlsVisible: false,
       reserveDesktopHud: true
     });
 
     expect(plan.mode).toBe("follow");
-    expect(plan.zoom).toBe(1);
-    expect(plan.reservedBottom).toBe(DESKTOP_HUD_BANDS.bottom);
+    expect(plan.reservedTop).toBe(DESKTOP_HUD_BANDS.top);
   });
 
   it("shows the standard board whole between the measured bands on small phones", () => {

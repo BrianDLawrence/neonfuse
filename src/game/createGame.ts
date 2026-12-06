@@ -65,6 +65,8 @@ type CreateGameOptions = {
   parent: HTMLElement;
   initialMode?: GameMode;
   touchControlsEnabled?: boolean;
+  /** Whether the pause screen is already open when the game boots. */
+  paused?: boolean;
   events?: GameEvents;
 };
 
@@ -72,6 +74,7 @@ export function createGame({
   parent,
   initialMode = DEFAULT_GAME_MODE,
   touchControlsEnabled = false,
+  paused = false,
   events
 }: CreateGameOptions) {
   const audio = new AudioDirector();
@@ -103,6 +106,8 @@ export function createGame({
   game.registry.set("touchControlsLayout", {
     enabled: touchControlsEnabled
   } satisfies TouchControlsLayoutState);
+  // React's pause screen sets this; ArenaScene freezes the round while it is true.
+  game.registry.set("paused", paused);
 
   return game;
 }

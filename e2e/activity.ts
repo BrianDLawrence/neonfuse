@@ -441,7 +441,7 @@ export async function closeActivities() {
 
 /** The arena canvas inside the Activity frame, which proves the shell finished booting. */
 /** Signed in: the title screen waits for a choice, and Quick match boots the arena. */
-export async function expectShell(client: ActivityClient) {
-  await client.app.getByRole("button", { name: "Quick match" }).click({ timeout: 15_000 });
-  await expect(client.app.getByRole("region", { name: "Neon Fuse arena" }).locator("canvas")).toBeVisible({ timeout: 15_000 });
+/** The signed-in Activity lands on the title screen, where the party and profile links live. */
+export async function expectTitle(client: ActivityClient) {
+  await expect(client.app.getByRole("button", { name: "Quick match" })).toBeVisible({ timeout: 15_000 });
 }

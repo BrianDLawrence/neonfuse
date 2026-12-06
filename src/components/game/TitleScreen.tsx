@@ -1,6 +1,6 @@
 "use client";
 
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import { FusebotLineup } from "./FusebotPortrait";
 
 type TitleMode = {
@@ -20,6 +20,7 @@ type TitleMode = {
 export function TitleScreen({
   dailyStatus,
   inDiscord,
+  menu,
   partyLabel,
   playerName,
   quickMatchOpponent,
@@ -37,6 +38,8 @@ export function TitleScreen({
 }: Readonly<{
   dailyStatus: string;
   inDiscord: boolean;
+  /** The overflow menu: music, tracks, scores, legal links and sign out. */
+  menu?: ReactNode;
   partyLabel?: string;
   playerName: string;
   quickMatchOpponent: string;
@@ -146,6 +149,7 @@ export function TitleScreen({
           <button onClick={onSettings} type="button">
             Settings
           </button>
+          {menu}
         </nav>
       </div>
     </section>

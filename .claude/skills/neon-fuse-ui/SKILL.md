@@ -32,11 +32,10 @@ Neon arcade over a near-black layered field. Color = meaning, glow = emphasis.
 - **Type (Overdrive):** two tokens loaded with `next/font/local` in [layout.tsx](../../../src/app/layout.tsx) from self-hosted files in `src/app/fonts` (never `next/font/google`, which makes the build depend on Google Fonts). `--font-display` (Chakra Petch) is for headings, uppercase labels and stat numbers; add new label classes to the display-type selector list near the top of `globals.css`. `--font-body` (IBM Plex Sans) is for running text. Labels are `text-transform: uppercase`, `font-weight: 600–700`, `letter-spacing` ~0.08–0.12em. Numbers use `font-variant-numeric: tabular-nums`. Values use `--text`, captions use `--muted`.
 - **HUD chips** have chamfered corners (`clip-path` plus `--chip-cut`). Their glow is a `drop-shadow` filter, because `clip-path` clips `box-shadow`. Reuse `.hud-chip` instead of building a new boxed stat.
 - **Cards and screen frames** follow the same language. Cards in dialogs (profile sections, party members, track cards, leaderboard rows) join the chamfer selector list in the "Overdrive surfaces" block of `globals.css`: it cuts the corners by `--cut` and redraws the border on the diagonals in `--cut-line`. Dialog frames (`.admin-dialog`, `.high-score-screen`, `.auth-panel`) get corner ticks from `::before`. Add a new card or frame to those lists rather than giving it `border-radius: 8px`.
-- **Phone mode toggle:** the segmented-pill rules for `.command-button` on phones are scoped with `:where(.command-row)`. Keep that scope so buttons inside dialogs keep their outlines.
 - **Characters** are Fusebots, drawn once in [fusebotArt.ts](../../../src/game/presentation/fusebotArt.ts). In React, show a character with `<FusebotPortrait character={profile.id} />` rather than hand-drawing SVG, so menus always match the arena.
-- **HUD navigation has three tiers.** The mode buttons (`.command-row`) are primary. A few in-match links sit inline (`.match-link-secondary`), and compact layouts hide them. Everything else (account, admin, legal, sign out) lives in `<ShellMenu>`. Add a new non-urgent destination as a `ShellMenu` item, not as another inline link.
+- **The arena shows only the round.** In a match the HUD is the one-row stat strip (`.hud-top`: one-line `.hud-chip`s plus `.pause-button`) and the touch controls. Modes live on the title screen (`TitleScreen`); every in-match destination (music, tracks, scores, bots, settings, profile, legal, sign out) lives on the pause screen (`PauseScreen`). The title screen's overflow menu is `<ShellMenu>`. Add a new destination to the pause screen or the title screen, never as a button over the arena.
 - **Round moments** (countdown, KO, draw) come from `<RoundBanner>`, which maps the existing `onRoundStatusChange` strings. Add a new callout there rather than as a separate overlay.
-- **Spacing/sizing:** use `clamp()` for fluid sizes that scale with viewport (see `.hud-top`, `.brand-lockup h1`), matching the existing min/preferred/max pattern.
+- **Spacing/sizing:** use `clamp()` for fluid sizes that scale with viewport (see `.hud-top`, `.pause-head h2`), matching the existing min/preferred/max pattern.
 
 ## Structure & styling rules
 
@@ -47,7 +46,7 @@ Neon arcade over a near-black layered field. Color = meaning, glow = emphasis.
 
 ## Responsive
 
-- Design desktop-first but verify the **≤760px breakpoint** — there's a single `@media (max-width: 760px)` block. New multi-column layouts should collapse to one column there (see `.bot-lab-grid`), and purely decorative/secondary UI may hide on mobile (as `.control-strip` and `.brand-lockup p` do).
+- Design desktop-first but verify the **≤760px breakpoint** — there's a single `@media (max-width: 760px)` block. New multi-column layouts should collapse to one column there (see `.bot-lab-grid`), and purely decorative/secondary UI may hide on mobile (as `.control-strip` does).
 
 ## Accessibility (required, not optional — the app already does this)
 

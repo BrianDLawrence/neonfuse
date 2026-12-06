@@ -1,15 +1,19 @@
 import { expect, test } from "@playwright/test";
 import type { PlayerProgression } from "@/game/simulation/progression";
 import { DEFAULT_PROFILE_PREFERENCES, EMPTY_PROFILE_MATCH_STATS, type PlayerProfile } from "@/lib/player-profile-types";
-import { closeActivities, expectShell, fakeUser, openActivity, partyMember, uniqueInstanceId } from "./activity";
+import { closeActivities, expectTitle, fakeUser, openActivity, partyMember, uniqueInstanceId } from "./activity";
 
 const PILOT = fakeUser("Nova Pilot", 1);
 const FRIEND = fakeUser("Rook Runner", 2);
 const LATECOMER = fakeUser("Ziggy Spark", 3);
 
-// Phones keep the party link in the menu, so read it whether or not it is displayed.
+function titleLinks(app: import("@playwright/test").FrameLocator) {
+  return app.getByRole("navigation", { name: "Title screen links" });
+}
+
+// The title screen's party link carries the connected count.
 function partyLink(app: import("@playwright/test").FrameLocator) {
-  return app.locator(".account-context");
+  return titleLinks(app).getByRole("button", { name: /^Discord Party/ });
 }
 
 // The dialog's "N connected" count is hidden on phones but still rendered.
@@ -18,8 +22,7 @@ function connectedCount(party: import("@playwright/test").Locator) {
 }
 
 async function openParty(app: import("@playwright/test").FrameLocator) {
-  await app.getByRole("button", { name: "Menu" }).click();
-  await app.locator(".shell-menu-item", { hasText: "Discord party" }).click();
+  await partyLink(app).click();
   return app.getByRole("dialog", { name: "Discord Party" });
 }
 
@@ -30,9 +33,9 @@ test.describe("Discord Activity", () => {
     const instanceId = uniqueInstanceId("signin");
     const client = await openActivity(page, { instanceId, user: PILOT, participants: [PILOT, FRIEND] });
 
-    await expectShell(client);
+    await expectTitle(client);
     await expect(partyLink(client.app)).toHaveText("Discord Party 2");
-    await expect(client.app.locator(".profile-trigger")).toContainText(PILOT.displayName);
+    await expect(client.app.getByText(`Ready when you are, ${PILOT.displayName}.`)).toBeVisible();
     // The one-time code and the instance go to the server; nothing else identifies the user.
     expect(client.sessionRequests).toEqual([{ code: "e2e-code-1", instanceId }]);
     expect((await client.host()).commands).toEqual(
@@ -66,7 +69,7 @@ test.describe("Discord Activity", () => {
         ]
       }
     });
-    await expectShell(client);
+    await expectTitle(client);
 
     const party = await openParty(client.app);
     await expect(party).toBeVisible();
@@ -94,7 +97,7 @@ test.describe("Discord Activity", () => {
 
   test("Invite Friends opens Discord's invite dialog and reports when it cannot", async ({ page }) => {
     const client = await openActivity(page, { instanceId: uniqueInstanceId("invite"), user: PILOT });
-    await expectShell(client);
+    await expectTitle(client);
 
     const party = await openParty(client.app);
     await party.getByRole("button", { name: "Invite Friends" }).click();
@@ -104,7 +107,7 @@ test.describe("Discord Activity", () => {
 
   test("Invite Friends explains when this Discord context cannot invite", async ({ page }) => {
     const client = await openActivity(page, { instanceId: uniqueInstanceId("invite-fail"), user: PILOT, inviteFails: true });
-    await expectShell(client);
+    await expectTitle(client);
 
     const party = await openParty(client.app);
     await party.getByRole("button", { name: "Invite Friends" }).click();
@@ -114,13 +117,13 @@ test.describe("Discord Activity", () => {
 
   test("the duel lobby opens once a second fighter joins the instance", async ({ page }) => {
     const client = await openActivity(page, { instanceId: uniqueInstanceId("launch"), user: PILOT });
-    await expectShell(client);
+    await expectTitle(client);
 
     const party = await openParty(client.app);
     await expect(party.locator(".party-member")).toHaveCount(1);
     await expect(party.getByRole("button", { name: "Open Duel Lobby" })).toBeDisabled();
 
-    // Discord reports a new participant; the HUD count and the roster both refresh.
+    // Discord reports a new participant; the title link's count and the roster both refresh.
     client.setRoster({
       connectedCount: 2,
       members: [partyMember(PILOT, { isCurrentPlayer: true }), partyMember(FRIEND)]
@@ -137,7 +140,7 @@ test.describe("Discord Activity", () => {
 
   test("an unavailable roster can be retried", async ({ page }) => {
     const client = await openActivity(page, { instanceId: uniqueInstanceId("retry"), user: PILOT, roster: null });
-    await expectShell(client);
+    await expectTitle(client);
 
     const party = await openParty(client.app);
     await expect(party.getByRole("status")).toHaveText("Discord party is temporarily unavailable");
@@ -190,10 +193,9 @@ test.describe("Discord Activity", () => {
       });
     });
     const client = await openActivity(page, { instanceId: uniqueInstanceId("profile"), user: PILOT });
-    await expectShell(client);
+    await expectTitle(client);
 
-    await client.app.getByRole("button", { name: "Menu" }).click();
-    await client.app.locator(".shell-menu-item", { hasText: "Profile" }).click();
+    await titleLinks(client.app).getByRole("button", { name: "Profile" }).click();
     const dialog = client.app.getByRole("dialog", { name: "Fighter Profile" });
     await expect(dialog.locator(".profile-sync-status")).toHaveText("Synced");
     const identity = dialog.getByLabel("Discord identity");

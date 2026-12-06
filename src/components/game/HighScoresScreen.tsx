@@ -27,6 +27,10 @@ type HighScoresScreenProps = {
   playerName: string;
   result: RoundScoreResult | null;
   onClose: () => void;
+  /** Set when a finished round opened this screen: start the same round again. */
+  onPlayAgain?: () => void;
+  /** Set when a finished round opened this screen: leave for the title screen. */
+  onMainMenu?: () => void;
 };
 
 const MODES: Array<{ value: HighScoreMode; label: string }> = [
@@ -62,7 +66,9 @@ export function HighScoresScreen({
   activityAuth,
   playerName,
   result,
-  onClose
+  onClose,
+  onPlayAgain,
+  onMainMenu
 }: HighScoresScreenProps) {
   const [mode, setMode] = useState<HighScoreMode>("all");
   const [scores, setScores] = useState<HighScoreEntry[]>(result?.topScores ?? []);
@@ -329,6 +335,21 @@ export function HighScoresScreen({
               >
                 Retry leaderboard save
               </button>
+            ) : null}
+
+            {onPlayAgain || onMainMenu ? (
+              <div className="high-score-round-actions">
+                {onPlayAgain ? (
+                  <button className="command-button" onClick={onPlayAgain} type="button">
+                    Play again
+                  </button>
+                ) : null}
+                {onMainMenu ? (
+                  <button className="command-button secondary" onClick={onMainMenu} type="button">
+                    Main menu
+                  </button>
+                ) : null}
+              </div>
             ) : null}
 
             <button className="dialog-close-button" onClick={onClose} type="button">

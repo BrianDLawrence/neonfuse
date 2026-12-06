@@ -12,13 +12,12 @@ depend on third-party cookies inside Discord's iframe.
 3. `/api/activity/session` exchanges that code with Discord on the server and verifies the user through `/users/@me`.
 4. The server stores only a SHA-256 hash of the opaque Neon Fuse session token. MongoDB expires it after at most one hour.
 5. Web OAuth and Activity login derive the same internal player ID from the verified Discord user ID.
-6. The HUD party link displays the current Activity participant count and opens
-   a private roster with safe profile cards for connected fighters.
+6. The title screen's party link displays the current Activity participant
+   count and opens a private roster (also reachable from the pause screen) with safe profile cards for connected fighters.
 7. The party panel can open Discord's native invite dialog where the current
    Discord context permits invitations.
 8. After sign-in a title screen waits for the player to pick a mode; no round
-   starts until they do. **Play with a friend** (on the title screen or in the
-   menu) opens a two-player lobby with server-authoritative matches.
+   starts until they do. **Play with a friend** on the title screen opens a two-player lobby with server-authoritative matches.
    See [multiplayer setup](MULTIPLAYER.md) for its additional server, credentials,
    and Discord URL mapping.
 
