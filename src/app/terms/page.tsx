@@ -11,6 +11,7 @@ export default function TermsPage() {
   return (
     <LegalPage
       activePath="/terms"
+      effectiveDate="December 6, 2026"
       intro="These terms govern your access to the Neon Fuse website, Discord Activity, multiplayer service, and related features."
       kicker="Neon Fuse // Arena Rules"
       title="Terms of Service"

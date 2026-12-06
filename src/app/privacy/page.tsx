@@ -11,7 +11,7 @@ export default function PrivacyPage() {
   return (
     <LegalPage
       activePath="/privacy"
-      effectiveDate="November 14, 2026"
+      effectiveDate="December 6, 2026"
       intro="This policy explains what Neon Fuse receives from Discord, what the game stores, why we use it, and how you can remove it."
       kicker="Neon Fuse // Data Protocol"
       title="Privacy Policy"
@@ -101,6 +101,11 @@ export default function PrivacyPage() {
             <strong>Render</strong> for the realtime multiplayer service.
           </li>
         </ul>
+        <p>
+          Other players also see some of your profile while you play: your Discord
+          display name appears on the High Scores leaderboard, and your display name
+          and avatar appear to the people in the same party, duel, or Party Brawl.
+        </p>
         <p>
           We may also disclose information when required by law or when reasonably
           necessary to protect users, the service, or our legal rights. We do not
