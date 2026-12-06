@@ -320,11 +320,14 @@ export function CampaignResultPanel({
   result,
   onPlayStage,
   onOpenMap,
+  onMainMenu,
   onClose
 }: Readonly<{
   result: CampaignRoundResult;
   onPlayStage: (stageId: CampaignStageId) => void;
   onOpenMap: () => void;
+  /** Leaves the arena for the title screen. */
+  onMainMenu?: () => void;
   onClose: () => void;
 }>) {
   const stage = getCampaignStage(result.stageId) ?? CAMPAIGN_STAGES[0];
@@ -422,6 +425,11 @@ export function CampaignResultPanel({
             <button className="command-button secondary" onClick={onOpenMap} type="button">
               Campaign map
             </button>
+            {onMainMenu ? (
+              <button className="command-button secondary" onClick={onMainMenu} type="button">
+                Main menu
+              </button>
+            ) : null}
           </div>
         </div>
       </section>

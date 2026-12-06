@@ -78,7 +78,7 @@ export function DuelGame({ activityAuth, mode = "duel", onLeave }: DuelGameProps
     : "Ask your friend to join this Discord Activity, then both select Ready.";
 
   return (
-    <main className="duel-shell">
+    <main className="duel-shell" data-phase={phase}>
       <div className="duel-canvas" ref={host} tabIndex={-1} aria-label={`${isParty ? "Four-fighter" : "Two-player"} arena. Arrow keys or WASD to move, Space to plant a bomb.${holdsRemote ? " E or Shift sets off your remote bomb." : ""}`} />
       <header className="duel-header">
         <div><h1>Neon Fuse</h1><p>{isParty ? "Party Brawl · Four fighters" : "Friend match · Two players"}</p></div>

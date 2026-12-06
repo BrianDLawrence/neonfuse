@@ -46,6 +46,8 @@ type PhaserGameProps = {
   touchControlsEnabled?: boolean;
   /** The HUD and touch-control bands the shell measured, so the board fits between them. */
   measuredBands?: MeasuredBands;
+  /** The pause screen is open: freeze the round until it closes. */
+  paused?: boolean;
   onRoundStatusChange?: (status: string) => void;
   onLoadoutChange?: (loadout: Loadout) => void;
   onBotHudChange?: (bots: BotHudState[]) => void;
@@ -62,6 +64,7 @@ export function PhaserGame({
   powerupDropRates,
   touchControlsEnabled = false,
   measuredBands,
+  paused = false,
   onRoundStatusChange,
   onLoadoutChange,
   onBotHudChange,
@@ -85,6 +88,10 @@ export function PhaserGame({
   const versusOverclockedRef = useRef(versusOverclocked);
   const showBlastZonesRef = useRef(showBlastZones);
   const touchControlsEnabledRef = useRef(touchControlsEnabled);
+  const pausedRef = useRef(paused);
+  // Bands are usually measured before the async Phaser import finishes, so the
+  // game reads the latest value when it is created rather than waiting for a change.
+  const measuredBandsRef = useRef(measuredBands);
 
   useEffect(() => {
     botSelectionRef.current = botSelection;
@@ -111,6 +118,13 @@ export function PhaserGame({
     touchControlsEnabled,
     versusOverclocked
   ]);
+
+  // Declared before the mode-change effect so a restart from the pause screen
+  // resumes the scene first and the new round starts on a running clock.
+  useEffect(() => {
+    pausedRef.current = paused;
+    gameRef.current?.registry.set("paused", paused);
+  }, [paused]);
 
   useEffect(() => {
     // Set before the emit: ArenaScene pulls the stage or day when the new round starts.
@@ -139,6 +153,7 @@ export function PhaserGame({
         parent: hostRef.current,
         initialMode: initialModeRef.current,
         touchControlsEnabled: touchControlsEnabledRef.current,
+        paused: pausedRef.current,
         events: {
           onRoundStatusChange: (status) => roundStatusChangeRef.current?.(status),
           onLoadoutChange: (loadout) => loadoutChangeRef.current?.(loadout),
@@ -154,6 +169,10 @@ export function PhaserGame({
         }
       });
       gameRef.current = game;
+      const layout = game.registry.get("touchControlsLayout") as TouchControlsLayoutState | undefined;
+      if (layout) {
+        layout.measured = measuredBandsRef.current;
+      }
 
       registerTouchControlsRef.current?.({
         setDirection: (direction) => {
@@ -211,6 +230,7 @@ export function PhaserGame({
   }, []);
 
   useEffect(() => {
+    measuredBandsRef.current = measuredBands;
     const game = gameRef.current;
     const host = hostRef.current;
 

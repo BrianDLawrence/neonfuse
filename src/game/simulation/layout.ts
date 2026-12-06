@@ -94,7 +94,8 @@ export type ArenaBoardFitOptions = Pick<ReservedBandsOptions, "touchControlsVisi
 // The config values are fallbacks that mirror globals.css. When the page has
 // measured the real HUD and control bands (see MeasuredBands), the portrait bands
 // use those instead, so a taller HUD, a bigger D-pad or a phone's safe areas never
-// cover the board.
+// cover the board. Landscape and desktop keep the board under the measured HUD
+// strip too; with no measurement they reserve no top band, as before.
 export function computeReservedBands(
   viewportWidth: number,
   viewportHeight: number,
@@ -119,13 +120,13 @@ export function computeReservedBands(
       viewportHeight <= config.landscapeMaxHeight ? config.touchSidePx : config.touchTabletSidePx;
 
     return {
-      reservedTop: 0,
+      reservedTop: positiveOr(measured?.top, 0),
       reservedBottom: 0,
       reservedSides: isPlayer && touchControlsVisible ? touchSidePx * 2 : 0
     };
   }
 
-  return { reservedTop: 0, reservedBottom: 0, reservedSides: 0 };
+  return { reservedTop: positiveOr(measured?.top, 0), reservedBottom: 0, reservedSides: 0 };
 }
 
 function positiveOr(value: number | undefined, fallback: number) {
@@ -165,9 +166,10 @@ export type ArenaCameraPlan = ArenaBoardFit & {
   mode: "fit" | "follow";
 };
 
-// Desktop HUD footprint (brand + two chip rows on top, mode row + key chips at the
-// bottom). Mirrors globals.css like DEFAULT_RESERVED_BANDS_CONFIG does.
-export const DESKTOP_HUD_BANDS = { top: 168, bottom: 112 } as const;
+// Desktop HUD footprint when the page has not measured it yet: the one-row stat
+// strip and pause button on top, nothing at the bottom (menus live on the pause
+// screen). Mirrors globals.css like DEFAULT_RESERVED_BANDS_CONFIG does.
+export const DESKTOP_HUD_BANDS = { top: 72, bottom: 0 } as const;
 
 export type FollowCameraOptions = ArenaBoardFitOptions & {
   cellSize: number;

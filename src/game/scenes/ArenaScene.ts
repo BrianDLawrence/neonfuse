@@ -165,6 +165,8 @@ export class ArenaScene extends Phaser.Scene {
   private roundSeed = 0;
   /** Whether the blast-zone overlay was drawn at the last refresh. */
   private blastZonesVisible = false;
+  /** Game-loop time when the pause screen froze the round; null while running. */
+  private pausedAt: number | null = null;
 
   constructor() {
     super("ArenaScene");
@@ -197,7 +199,9 @@ export class ArenaScene extends Phaser.Scene {
     this.input.keyboard?.on("keydown-SHIFT", this.handleDetonateKey, this);
     this.input.on("pointerdown", this.unlockAudio, this);
     this.scale.on("resize", this.handleResize, this);
+    this.registry.events.on("changedata-paused", this.handlePausedChange, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.registry.events.off("changedata-paused", this.handlePausedChange, this);
       this.game.events.off("mode-change", this.handleModeChange, this);
       this.game.events.off("touch-bomb", this.handleTouchBomb, this);
       this.game.events.off("touch-detonate", this.queueDetonate, this);
@@ -215,6 +219,73 @@ export class ArenaScene extends Phaser.Scene {
     const mode = (this.registry.get("gameMode") as GameMode | undefined) ?? DEFAULT_GAME_MODE;
     this.startMode(mode);
     this.shellEvents?.onMatchStatsChange?.({ wins: this.wins, losses: this.losses });
+
+    // The pause screen may already be open when the arena finishes loading.
+    if (this.registry.get("paused") === true) {
+      this.setPaused(true);
+    }
+  }
+
+  private handlePausedChange(_parent: unknown, paused: unknown) {
+    this.setPaused(paused === true);
+  }
+
+  /**
+   * Freezes the round behind the pause screen. Pausing the scene stops its
+   * update, timers and tweens, but the scene clock's `now` keeps following the
+   * game loop, so on resume every stored timestamp moves forward by the pause:
+   * the round clock (par time), bot move times, shield grace, remote arming
+   * and kick slides pick up exactly where they stopped.
+   */
+  private setPaused(paused: boolean) {
+    if (paused) {
+      if (this.pausedAt !== null) {
+        return;
+      }
+
+      this.pausedAt = this.game.loop.time;
+      if (this.touchInput) {
+        this.touchInput.dir = null;
+      }
+      this.scene.pause();
+      return;
+    }
+
+    if (this.pausedAt === null) {
+      return;
+    }
+
+    this.shiftStoredTimes(this.game.loop.time - this.pausedAt);
+    this.pausedAt = null;
+    // Keys released while paused never reached the scene; don't keep walking.
+    this.input.keyboard?.resetKeys();
+    this.keyboardBombQueued = false;
+    this.touchBombQueued = false;
+    this.detonateQueued = false;
+    this.scene.resume();
+  }
+
+  private shiftStoredTimes(pauseMs: number) {
+    if (pauseMs <= 0) {
+      return;
+    }
+
+    this.matchStartedAt += pauseMs;
+    this.lastTouchStepAt += pauseMs;
+
+    for (const actor of this.actors.values()) {
+      actor.nextMoveAt += pauseMs;
+      if (actor.guardUntil > 0) {
+        actor.guardUntil += pauseMs;
+      }
+    }
+
+    for (const bomb of this.activeBombs) {
+      bomb.plantedAt += pauseMs;
+      if (bomb.slide) {
+        bomb.slide = { ...bomb.slide, nextStepAt: bomb.slide.nextStepAt + pauseMs };
+      }
+    }
   }
 
   update(time: number) {

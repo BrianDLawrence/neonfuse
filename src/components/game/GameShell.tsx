@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { MouseEvent } from "react";
 import {
   CampaignResultPanel,
   CampaignScreen,
@@ -18,13 +17,10 @@ import { DiscordPartyScreen } from "./DiscordPartyScreen";
 import { PhaserGame, type TouchControlsApi } from "./PhaserGame";
 import { HighScoresScreen, type RoundScoreResult } from "./HighScoresScreen";
 import { HowToPlayScreen } from "./HowToPlayScreen";
+import { PauseScreen } from "./PauseScreen";
 import { TitleScreen } from "./TitleScreen";
 import { MusicScreen } from "./MusicScreen";
-import {
-  ProfileAvatar,
-  ProfileScreen,
-  type ProfileSyncStatus
-} from "./ProfileScreen";
+import { ProfileScreen, type ProfileSyncStatus } from "./ProfileScreen";
 import type { PlayerTitleId } from "@/game/simulation/progression";
 import { BUILTIN_MUSIC_TRACKS } from "@/audio/musicTracks";
 import type { MusicTrack } from "@/audio/types";
@@ -231,7 +227,6 @@ const BAND_GAP_PX = 6;
 function useMeasuredBands(active: boolean, controlsKey: string) {
   const frameRef = useRef<HTMLElement | null>(null);
   const hudTopRef = useRef<HTMLDivElement | null>(null);
-  const matchActionsRef = useRef<HTMLElement | null>(null);
   const touchControlsRef = useRef<HTMLElement | null>(null);
   const lastBottomRef = useRef<number | undefined>(undefined);
   const [bands, setBands] = useState<MeasuredBands | undefined>(undefined);
@@ -249,11 +244,9 @@ function useMeasuredBands(active: boolean, controlsKey: string) {
         const rect = element?.getBoundingClientRect();
         return rect && rect.width > 0 && rect.height > 0 ? rect : null;
       };
-      // The HUD band ends at the lowest top-anchored element: the chips, or the
-      // menu corner when it sits at the top (phones).
-      const topEdges = [visible(hudTopRef.current), visible(matchActionsRef.current)]
-        .filter((rect): rect is DOMRect => rect !== null && rect.top - frameRect.top < frameRect.height / 2)
-        .map((rect) => rect.bottom - frameRect.top);
+      // The HUD band ends at the bottom of the stat strip and pause button.
+      const hudRect = visible(hudTopRef.current);
+      const topEdges = hudRect && hudRect.top - frameRect.top < frameRect.height / 2 ? [hudRect.bottom - frameRect.top] : [];
       const touchChildren = Array.from(touchControlsRef.current?.children ?? []);
       const pad = visible(touchControlsRef.current?.querySelector(".touch-pad") ?? null);
       const controlTops = touchChildren
@@ -271,7 +264,7 @@ function useMeasuredBands(active: boolean, controlsKey: string) {
     };
 
     const observer = new ResizeObserver(measure);
-    for (const element of [frame, hudTopRef.current, matchActionsRef.current, touchControlsRef.current]) {
+    for (const element of [frame, hudTopRef.current, touchControlsRef.current]) {
       if (element) observer.observe(element);
     }
     for (const child of Array.from(touchControlsRef.current?.children ?? [])) observer.observe(child);
@@ -280,7 +273,7 @@ function useMeasuredBands(active: boolean, controlsKey: string) {
     return () => observer.disconnect();
   }, [active, controlsKey]);
 
-  return { bands, frameRef, hudTopRef, matchActionsRef, touchControlsRef };
+  return { bands, frameRef, hudTopRef, touchControlsRef };
 }
 
 export function GameShell({
@@ -302,6 +295,10 @@ export function GameShell({
   const [friendMatch, setFriendMatch] = useState<"duel" | "party" | null>(null);
   // The title screen shows until a mode is picked; only then does the arena mount and a round start.
   const [inArena, setInArena] = useState(false);
+  // The pause screen: freezes a local round and holds every menu the arena no longer shows.
+  const [paused, setPaused] = useState(false);
+  // High Scores opened by a finished round offers Play again and Main menu.
+  const [highScoresFromRound, setHighScoresFromRound] = useState(false);
   const [roundStatus, setRoundStatus] = useState("Warmup");
   const [bombs, setBombs] = useState(1);
   const [blast, setBlast] = useState(2);
@@ -363,7 +360,7 @@ export function GameShell({
   const touchControlsEnabled = useTouchControlsEnabled();
   // Re-measure when the touch controls change shape: the D-pad comes and goes
   // with the player, and Remote adds a Detonate button.
-  const { bands: measuredBands, frameRef, hudTopRef, matchActionsRef, touchControlsRef } = useMeasuredBands(
+  const { bands: measuredBands, frameRef, hudTopRef, touchControlsRef } = useMeasuredBands(
     inArena,
     `${hasHumanPlayer(modeCommand.mode)}:${perks.includes("remote")}`
   );
@@ -427,61 +424,86 @@ export function GameShell({
     setHowToPlay("closed");
   }, []);
 
+  const anyDialogOpen =
+    howToPlay !== "closed" ||
+    isAdminOpen ||
+    isBotLabOpen ||
+    isHighScoresOpen ||
+    isMusicOpen ||
+    isProfileOpen ||
+    isPartyOpen ||
+    isCampaignOpen ||
+    isVersusOpen ||
+    campaignResult !== null ||
+    isDailyOpen ||
+    dailyResult !== null;
+
+  // Escape closes the open dialog first. In the arena with nothing open it
+  // toggles the pause screen; a dialog opened from the pause screen closes back
+  // to it, because the round stays paused underneath.
   useEffect(() => {
-    if (
-      howToPlay === "closed" &&
-      !isAdminOpen &&
-      !isBotLabOpen &&
-      !isHighScoresOpen &&
-      !isMusicOpen &&
-      !isProfileOpen &&
-      !isPartyOpen &&
-      !isCampaignOpen &&
-      !isVersusOpen &&
-      !campaignResult &&
-      !isDailyOpen &&
-      !dailyResult
-    ) {
+    if (!anyDialogOpen && !inArena) {
       return undefined;
     }
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setIsCampaignOpen(false);
-        setIsVersusOpen(false);
-        setCampaignResult(null);
-        setIsDailyOpen(false);
-        setDailyResult(null);
-        setIsAdminOpen(false);
-        setIsBotLabOpen(false);
-        setIsMusicOpen(false);
-        setIsHighScoresOpen(false);
-        setIsProfileOpen(false);
-        setIsPartyOpen(false);
+      if (event.key !== "Escape" || event.defaultPrevented) {
+        return;
+      }
 
-        if (howToPlay !== "closed") {
-          closeHowToPlay();
-        }
+      if (!anyDialogOpen) {
+        setPaused((current) => !current);
+        return;
+      }
+
+      setIsCampaignOpen(false);
+      setIsVersusOpen(false);
+      setCampaignResult(null);
+      setIsDailyOpen(false);
+      setDailyResult(null);
+      setIsAdminOpen(false);
+      setIsBotLabOpen(false);
+      setIsMusicOpen(false);
+      setIsHighScoresOpen(false);
+      setIsProfileOpen(false);
+      setIsPartyOpen(false);
+
+      if (howToPlay !== "closed") {
+        closeHowToPlay();
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [
-    campaignResult,
-    closeHowToPlay,
-    dailyResult,
-    howToPlay,
-    isAdminOpen,
-    isBotLabOpen,
-    isCampaignOpen,
-    isDailyOpen,
-    isHighScoresOpen,
-    isMusicOpen,
-    isPartyOpen,
-    isProfileOpen,
-    isVersusOpen
-  ]);
+  }, [anyDialogOpen, closeHowToPlay, howToPlay, inArena]);
+
+  // Switching away (another tab, Discord's other panels) pauses a running round.
+  useEffect(() => {
+    if (!inArena || anyDialogOpen) {
+      return undefined;
+    }
+
+    const handleVisibility = () => {
+      if (document.hidden) {
+        setPaused(true);
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => document.removeEventListener("visibilitychange", handleVisibility);
+  }, [anyDialogOpen, inArena]);
+
+  // Leaving the pause screen hands focus back to the page, so Space plants a
+  // bomb instead of pressing whichever button last had focus.
+  const wasPausedRef = useRef(false);
+  useEffect(() => {
+    const resumed = wasPausedRef.current && !paused;
+    wasPausedRef.current = paused;
+
+    if (resumed && document.activeElement instanceof HTMLElement && document.activeElement !== document.body) {
+      document.activeElement.blur();
+    }
+  }, [paused]);
 
   useEffect(() => {
     let active = true;
@@ -742,18 +764,6 @@ export function GameShell({
       [type]: value
     }));
   }, []);
-  const handleBotLabLinkClick = useCallback((event: MouseEvent<HTMLAnchorElement>) => {
-    event.preventDefault();
-    setIsBotLabOpen(true);
-  }, []);
-  const handleMusicLinkClick = useCallback((event: MouseEvent<HTMLAnchorElement>) => {
-    event.preventDefault();
-    setIsMusicOpen(true);
-  }, []);
-  const handleHighScoresLinkClick = useCallback((event: MouseEvent<HTMLAnchorElement>) => {
-    event.preventDefault();
-    setIsHighScoresOpen(true);
-  }, []);
   const handleBotSelectionChange = useCallback((slot: BotId, profileId: BotProfileId) => {
     setBotSelection((currentSelection) => ({
       ...currentSelection,
@@ -774,6 +784,9 @@ export function GameShell({
       setCampaignResult(null);
       setIsDailyOpen(false);
       setDailyResult(null);
+      setIsHighScoresOpen(false);
+      setHighScoresFromRound(false);
+      setPaused(false);
       setModeCommand((currentCommand) => ({
         mode,
         stageId: mode === "campaign" ? stageId : undefined,
@@ -793,6 +806,9 @@ export function GameShell({
     }
     setCampaignResult(null);
     setDailyResult(null);
+    setIsHighScoresOpen(false);
+    setHighScoresFromRound(false);
+    setPaused(false);
     setRoundStatus("Warmup");
     setInArena(false);
   }, []);
@@ -889,6 +905,7 @@ export function GameShell({
         // Daily Fuse is unranked, so its results replace the leaderboard dialog.
         setDailyResult(dailyRound);
       } else {
+        setHighScoresFromRound(true);
         setIsHighScoresOpen(true);
       }
     }, RESULTS_DIALOG_DELAY_MS);
@@ -1081,6 +1098,25 @@ export function GameShell({
       ? `Streak ${dailyStreak}`
       : "Ready";
   const playerOnBoard = hasHumanPlayer(modeCommand.mode);
+  const modeContext = campaignStage
+    ? `Campaign stage ${campaignStage.id}: ${campaignStage.title}`
+    : dailyChallenge
+      ? `Daily Fuse: ${dailyChallenge.modifier.label}`
+      : modeCommand.mode === "bot-skirmish"
+        ? "Bot Skirmish"
+        : `Versus ${opponentProfile.name}${versusOverclocked ? " (Overclocked)" : ""}`;
+  const goalText = campaignStage
+    ? `Clear stage ${campaignStage.id}, par ${formatClock(campaignStage.parTimeMs)}`
+    : dailyChallenge
+      ? `Beat ${dailyOpponentLabel(dailyChallenge)} under ${dailyChallenge.modifier.label}`
+      : modeCommand.mode === "bot-skirmish"
+        ? "Last bot standing"
+        : `Blast ${opponentProfile.name}${versusOverclocked ? " (Overclocked)" : ""}`;
+  // Key hints show while the round counts down, then get out of the way.
+  const countingDown = roundStatus === "Warmup" || /^[123]$/.test(roundStatus);
+  const restartRound = () =>
+    handleModeStart(modeCommand.mode, { stageId: modeCommand.stageId, dateKey: modeCommand.dateKey });
+  const partyAvailable = Boolean(connectionLabel && activityAuth && onInviteFriends);
 
   if (friendMatch) return <DuelGame activityAuth={activityAuth} key={friendMatch} mode={friendMatch} onLeave={handleLeaveFriendMatch} />;
 
@@ -1096,6 +1132,7 @@ export function GameShell({
             powerupDropRates={powerupDropRates}
             touchControlsEnabled={touchControlsEnabled}
             measuredBands={measuredBands}
+            paused={paused}
             onRoundStatusChange={setRoundStatus}
             onLoadoutChange={handleLoadoutChange}
             onBotHudChange={setBotHud}
@@ -1110,11 +1147,6 @@ export function GameShell({
         {inArena ? (
           <>
             <div className="hud-top" ref={hudTopRef}>
-              <div className="brand-lockup">
-                <h1>Neon Fuse</h1>
-                <p>Plant. Run. Light up the grid.</p>
-              </div>
-
               <div className="hud-cluster">
                 <div className="hud-chip">
                   <span>Status</span>
@@ -1188,6 +1220,20 @@ export function GameShell({
                   </>
                 )}
               </div>
+
+              <button
+                aria-haspopup="dialog"
+                aria-keyshortcuts="Escape"
+                className="pause-button"
+                onClick={() => setPaused(true)}
+                type="button"
+              >
+                <span className="pause-glyph" aria-hidden="true" />
+                <span className="pause-button-label">Pause</span>
+                <kbd className="pause-button-key" aria-hidden="true">
+                  Esc
+                </kbd>
+              </button>
             </div>
 
             <RoundBanner
@@ -1195,121 +1241,6 @@ export function GameShell({
               opponent={opponentProfile}
               status={roundStatus}
             />
-
-            <aside className="match-actions" aria-label="Match actions" ref={matchActionsRef}>
-              <div className="command-row" role="group" aria-label="Match mode">
-                <button
-                  aria-haspopup="dialog"
-                  aria-pressed={modeCommand.mode === "campaign"}
-                  className="command-button"
-                  onClick={() => setIsCampaignOpen(true)}
-                  type="button"
-                >
-                  <span className="label-full">Campaign</span>
-                  <span className="label-compact">Campaign</span>
-                </button>
-                <button
-                  aria-haspopup="dialog"
-                  aria-pressed={modeCommand.mode === "player-vs-bot"}
-                  className="command-button secondary"
-                  onClick={() => setIsVersusOpen(true)}
-                  type="button"
-                >
-                  <span className="label-full">Versus</span>
-                  <span className="label-compact">Versus</span>
-                </button>
-                <button
-                  aria-pressed={modeCommand.mode === "bot-skirmish"}
-                  className="command-button secondary"
-                  onClick={() => handleModeStart("bot-skirmish")}
-                  type="button"
-                >
-                  <span className="label-full">Bot Skirmish</span>
-                  <span className="label-compact">Skirmish</span>
-                </button>
-                <button
-                  aria-pressed={false}
-                  className="command-button secondary command-button-friend"
-                  onClick={() => setFriendMatch("duel")}
-                  type="button"
-                >
-                  <span className="label-full">Play with a friend</span>
-                  <span className="label-compact">Friend</span>
-                </button>
-              </div>
-              <nav className="match-links" aria-label="Game menu">
-                <button
-                  aria-pressed={musicEnabled}
-                  className="admin-link hud-link-button music-toggle-button match-link-secondary"
-                  onClick={handleMusicToggle}
-                  type="button"
-                >
-                  Music {musicEnabled ? "On" : "Off"}
-                </button>
-                <a className="admin-link match-link-secondary" href="#music" onClick={handleMusicLinkClick}>
-                  Tracks
-                </a>
-                <button
-                  aria-haspopup="dialog"
-                  className="admin-link hud-link-button daily-link match-link-secondary"
-                  data-cleared={todayKey ? isDailyCleared(dailyProgress, todayKey) : false}
-                  onClick={handleOpenDaily}
-                  type="button"
-                >
-                  Daily Fuse
-                </button>
-                <a className="admin-link match-link-secondary" href="#high-scores" onClick={handleHighScoresLinkClick}>
-                  High Scores
-                </a>
-                <a className="admin-link match-link-secondary" href="#bot-lab" onClick={handleBotLabLinkClick}>
-                  Bots
-                </a>
-                {connectionLabel && activityAuth && onInviteFriends ? (
-                  <button
-                    aria-haspopup="dialog"
-                    className="admin-link hud-link-button account-name account-context match-link-secondary"
-                    onClick={() => setIsPartyOpen(true)}
-                    type="button"
-                  >
-                    {connectionLabel}
-                  </button>
-                ) : null}
-                <button
-                  aria-haspopup="dialog"
-                  className="profile-trigger"
-                  onClick={() => setIsProfileOpen(true)}
-                  title={`Open ${profileDisplayName}'s profile`}
-                  type="button"
-                >
-                  <ProfileAvatar
-                    avatarUrl={playerProfile?.identity.avatarUrl}
-                    name={profileDisplayName}
-                    size="small"
-                  />
-                  <span>{profileDisplayName}</span>
-                </button>
-                <ShellMenu
-                  items={[
-                    { label: "Main menu", onSelect: handleReturnToMenu },
-                    { label: "How to play", onSelect: () => setHowToPlay("menu") },
-                    { label: "Daily Fuse", onSelect: handleOpenDaily, status: dailyMenuStatus },
-                    { label: "Profile", onSelect: () => setIsProfileOpen(true) },
-                    { label: "Play with a friend", onSelect: () => setFriendMatch("duel") },
-                    { label: "Party Brawl", onSelect: () => setFriendMatch("party") },
-                    ...(connectionLabel && activityAuth && onInviteFriends
-                      ? [{ label: "Discord party", onSelect: () => setIsPartyOpen(true) }]
-                      : []),
-                    { label: "Music", onSelect: handleMusicToggle, pressed: musicEnabled },
-                    { label: "Show blast zones", onSelect: handleBlastZonesToggle, pressed: showBlastZones },
-                    { label: "Tracks", onSelect: () => setIsMusicOpen(true) },
-                    { label: "High Scores", onSelect: () => setIsHighScoresOpen(true) },
-                    { label: "Bots", onSelect: () => setIsBotLabOpen(true) },
-                    { label: "Settings", onSelect: () => setIsAdminOpen(true) }
-                  ]}
-                  onSignOut={() => void onSignOut()}
-                />
-              </nav>
-            </aside>
           </>
         ) : (
           <TitleScreen
@@ -1326,11 +1257,50 @@ export function GameShell({
             onSettings={() => setIsAdminOpen(true)}
             onSkirmish={() => handleModeStart("bot-skirmish")}
             onVersus={() => setIsVersusOpen(true)}
+            menu={
+              <ShellMenu
+                items={[
+                  { label: "Music", onSelect: handleMusicToggle, pressed: musicEnabled },
+                  { label: "Tracks", onSelect: () => setIsMusicOpen(true) },
+                  { label: "High Scores", onSelect: () => setIsHighScoresOpen(true) },
+                  { label: "Bots", onSelect: () => setIsBotLabOpen(true) }
+                ]}
+                onSignOut={() => void onSignOut()}
+              />
+            }
             partyLabel={connectionLabel}
             playerName={profileDisplayName}
             quickMatchOpponent={BOT_PROFILES[botSelection["bot-a"]].name}
           />
         )}
+
+        {inArena && paused && !anyDialogOpen ? (
+          <PauseScreen
+            context={modeContext}
+            goal={goalText}
+            holdsRemote={perks.includes("remote")}
+            musicEnabled={musicEnabled}
+            onBots={() => setIsBotLabOpen(true)}
+            onHighScores={() => setIsHighScoresOpen(true)}
+            onHowToPlay={() => setHowToPlay("menu")}
+            onMainMenu={handleReturnToMenu}
+            onParty={partyAvailable ? () => setIsPartyOpen(true) : undefined}
+            onProfile={() => setIsProfileOpen(true)}
+            onRestart={restartRound}
+            onResume={() => setPaused(false)}
+            onSettings={() => setIsAdminOpen(true)}
+            onSignOut={() => void onSignOut()}
+            onToggleBlastZones={handleBlastZonesToggle}
+            onToggleMusic={handleMusicToggle}
+            onTracks={() => setIsMusicOpen(true)}
+            partyLabel={connectionLabel}
+            playerOnBoard={playerOnBoard}
+            profileAvatarUrl={playerProfile?.identity.avatarUrl}
+            profileName={profileDisplayName}
+            showBlastZones={showBlastZones}
+            showKeys={!touchControlsEnabled}
+          />
+        ) : null}
 
         {isCampaignOpen ? (
           <CampaignScreen
@@ -1362,6 +1332,7 @@ export function GameShell({
         {dailyResult ? (
           <DailyResultPanel
             onClose={() => setDailyResult(null)}
+            onMainMenu={handleReturnToMenu}
             onOpenBriefing={handleOpenDaily}
             onRetry={handleDailyStart}
             result={dailyResult}
@@ -1371,6 +1342,7 @@ export function GameShell({
         {campaignResult ? (
           <CampaignResultPanel
             onClose={() => setCampaignResult(null)}
+            onMainMenu={handleReturnToMenu}
             onOpenMap={handleOpenCampaignMap}
             onPlayStage={handleCampaignStageStart}
             result={campaignResult}
@@ -1620,13 +1592,18 @@ export function GameShell({
             activityAuth={activityAuth}
             playerName={accountName}
             result={scoreResult}
-            onClose={() => setIsHighScoresOpen(false)}
+            onClose={() => {
+              setIsHighScoresOpen(false);
+              setHighScoresFromRound(false);
+            }}
+            onMainMenu={inArena && highScoresFromRound ? handleReturnToMenu : undefined}
+            onPlayAgain={inArena && highScoresFromRound ? restartRound : undefined}
           />
         ) : null}
 
         {inArena ? (
           <>
-            <div className="control-strip">
+            <div aria-hidden={!countingDown} className="control-strip" data-visible={countingDown}>
               {playerOnBoard ? (
                 <>
                   <span className="key-chip">Arrow Keys / WASD: Move</span>
@@ -1636,18 +1613,8 @@ export function GameShell({
               ) : (
                 <span className="key-chip">Bot Skirmish: Watch only</span>
               )}
-              <span className="key-chip">R: Reset</span>
-              <span className="key-chip">
-                Goal:{" "}
-                {campaignStage
-                  ? `Clear stage ${campaignStage.id}, par ${formatClock(campaignStage.parTimeMs)}`
-                  : dailyChallenge
-                    ? `Beat ${dailyOpponentLabel(dailyChallenge)} under ${dailyChallenge.modifier.label}`
-                    : modeCommand.mode === "bot-skirmish"
-                    ? "Last bot standing"
-                    : `Blast ${opponentProfile.name}${versusOverclocked ? " (Overclocked)" : ""}`}
-              </span>
-              <span className="key-chip">{showBlastZones || !playerOnBoard ? "Pulsing tiles: about to blow" : "Vision shows blast zones"}</span>
+              <span className="key-chip">Esc: Pause</span>
+              <span className="key-chip">Goal: {goalText}</span>
             </div>
 
             <aside className="touch-controls" aria-label="Touch controls" ref={touchControlsRef}>

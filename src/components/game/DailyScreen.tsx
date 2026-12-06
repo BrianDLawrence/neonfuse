@@ -189,11 +189,14 @@ export function DailyResultPanel({
   result,
   onRetry,
   onOpenBriefing,
+  onMainMenu,
   onClose
 }: Readonly<{
   result: DailyRoundResult;
   onRetry: (dateKey: string) => void;
   onOpenBriefing: () => void;
+  /** Leaves the arena for the title screen. */
+  onMainMenu?: () => void;
   onClose: () => void;
 }>) {
   const challenge = getDailyChallenge(result.dateKey);
@@ -280,6 +283,11 @@ export function DailyResultPanel({
             <button className="command-button secondary" onClick={onOpenBriefing} type="button">
               Daily briefing
             </button>
+            {onMainMenu ? (
+              <button className="command-button secondary" onClick={onMainMenu} type="button">
+                Main menu
+              </button>
+            ) : null}
           </div>
         </div>
       </section>

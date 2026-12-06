@@ -65,14 +65,19 @@ h2,
 h3,
 h4,
 h5,
-.account-name,
-.admin-link,
 .auth-kicker,
 .auth-legal-links a,
 .title-mode-name,
 .title-mode-status,
-.title-links button,
+.title-links > button,
 .crash-details dt,
+.pause-context,
+.pause-section h3,
+.pause-keys dt,
+.pause-keys kbd,
+.pause-button,
+.pause-legal-link,
+.pause-signout,
 .bot-roster-button strong,
 .bot-slot-row,
 .campaign-act-tab strong,
@@ -112,7 +117,6 @@ h5,
 .profile-record span,
 .profile-section-heading span,
 .profile-title-picker > span,
-.profile-trigger,
 .round-banner-caption,
 .round-banner-title,
 .score-facts span,
@@ -374,42 +378,104 @@ h5,
 }
 
 .hud-top {
+  --hud-edge: clamp(10px, 1.6vw, 18px);
   display: flex;
   align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  padding: clamp(14px, 2vw, 24px);
+  gap: 12px;
+  padding: calc(var(--hud-edge) + var(--safe-top)) calc(var(--hud-edge) + var(--safe-right)) 0
+    calc(var(--hud-edge) + var(--safe-left));
 }
 
-.brand-lockup {
+/* In a round the HUD is one slim strip: stat chips on the left, Pause on the
+   right. Modes, menus and account links live on the pause screen. */
+.hud-cluster {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: 8px;
   min-width: 0;
 }
 
-.brand-lockup h1 {
-  margin: 0;
+/* The pause control shares the chips' chamfer so it reads as part of the strip,
+   brighter so it is the one thing to reach for. */
+.pause-button {
+  --chip-cut: 7px;
+  pointer-events: auto;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 9px;
+  min-height: 34px;
+  margin-left: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: 0;
+  background:
+    linear-gradient(
+        to bottom left,
+        transparent calc(50% - 0.75px),
+        var(--line-strong) calc(50% - 0.75px) calc(50% + 0.75px),
+        transparent calc(50% + 0.75px)
+      )
+      top right / var(--chip-cut) var(--chip-cut) no-repeat border-box,
+    linear-gradient(
+        to bottom left,
+        transparent calc(50% - 0.75px),
+        var(--line-strong) calc(50% - 0.75px) calc(50% + 0.75px),
+        transparent calc(50% + 0.75px)
+      )
+      bottom left / var(--chip-cut) var(--chip-cut) no-repeat border-box,
+    linear-gradient(135deg, rgba(34, 211, 238, 0.2), transparent 60%),
+    var(--panel-strong);
+  clip-path: polygon(
+    0 0,
+    calc(100% - var(--chip-cut)) 0,
+    100% var(--chip-cut),
+    100% 100%,
+    var(--chip-cut) 100%,
+    0 calc(100% - var(--chip-cut))
+  );
   color: var(--text);
-  font-size: clamp(28px, 5vw, 72px);
+  filter: drop-shadow(0 0 10px rgba(34, 211, 238, 0.22));
+  padding: 6px 10px 6px 12px;
+  font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.01em;
-  line-height: 0.9;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  text-shadow: 0 0 22px rgba(34, 211, 238, 0.62);
 }
 
-.brand-lockup p {
-  max-width: 580px;
-  margin: 10px 0 0;
+.pause-button:hover,
+.pause-button:focus-visible {
+  border-color: var(--cyan);
+  filter: drop-shadow(0 0 14px rgba(34, 211, 238, 0.45));
+  outline: none;
+}
+
+.pause-glyph {
+  width: 10px;
+  height: 12px;
+  border-right: 3px solid var(--cyan);
+  border-left: 3px solid var(--cyan);
+}
+
+.pause-button-key,
+.pause-keys kbd {
+  border: 1px solid var(--line-strong);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: rgba(34, 211, 238, 0.06);
   color: var(--muted);
-  font-size: clamp(14px, 1.5vw, 18px);
-  line-height: 1.45;
+  padding: 2px 6px;
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
 }
 
-.hud-cluster {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 10px;
-  max-width: min(520px, 50vw);
+@media (hover: none) and (pointer: coarse) {
+  .pause-button-key {
+    display: none;
+  }
 }
 
 /* Chamfered HUD chips: the cut corners echo the Fusebot visor and the
@@ -718,29 +784,28 @@ h5,
   line-height: 1;
 }
 
+/* One-line chips: label and value side by side keep the strip a single row.
+   :where() leaves the compact layouts below free to tighten them further. */
+:where(.hud-cluster) .hud-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  --chip-cut: 7px;
+  min-width: 0;
+  padding: 6px 12px 6px 10px;
+}
+
+:where(.hud-cluster) .hud-chip strong {
+  margin-top: 0;
+  font-size: 15px;
+}
+
 .bot-hud-chip {
   min-width: 158px;
 }
 
 .bot-hud-chip strong {
   font-size: 16px;
-}
-
-.match-actions {
-  pointer-events: auto;
-  position: absolute;
-  left: clamp(14px, 2vw, 24px);
-  bottom: clamp(14px, 2vw, 24px);
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 9px;
-}
-
-.command-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
 }
 
 .command-button {
@@ -762,85 +827,6 @@ h5,
 .command-button[aria-pressed="true"] {
   border-color: var(--green);
   box-shadow: 0 0 18px rgba(163, 230, 53, 0.2);
-}
-
-/* Full labels on desktop; the compact ones swap in on phones (see media block). */
-.label-compact {
-  display: none;
-}
-
-.admin-link {
-  border: 0;
-  background: transparent;
-  color: rgba(148, 163, 184, 0.8);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  padding: 0;
-  text-decoration: none;
-  text-transform: uppercase;
-}
-
-.hud-link-button {
-  line-height: 1.2;
-}
-
-.music-toggle-button[aria-pressed="true"] {
-  color: var(--green);
-}
-
-.match-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 14px;
-}
-
-.hud-legal-links {
-  display: flex;
-  align-items: center;
-  gap: inherit;
-}
-
-.account-name {
-  max-width: 150px;
-  overflow: hidden;
-  color: var(--green);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-overflow: ellipsis;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.account-context {
-  color: var(--cyan);
-}
-
-.profile-trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  max-width: 190px;
-  border: 0;
-  background: transparent;
-  color: var(--green);
-  padding: 0;
-  font-size: 11px;
-  font-weight: 850;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.profile-trigger > span:last-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.profile-trigger:hover,
-.profile-trigger:focus-visible {
-  color: var(--cyan);
 }
 
 /* HUD overflow menu: account, settings and legal links that are not needed
@@ -962,6 +948,207 @@ h5,
   border-top: 1px solid var(--line);
   border-radius: 0 0 6px 6px;
   color: var(--danger);
+}
+
+/* The title screen keeps the same overflow menu for music, scores, the legal
+   pages and sign out; it opens upward from the link row. */
+.title-links .shell-menu-panel {
+  right: 0;
+  left: auto;
+}
+
+/* Pause screen: the round freezes behind a darker veil, and every menu the
+   arena used to carry sits here in three bands (actions, options and keys,
+   legal and sign-out). */
+.pause-backdrop {
+  background: rgba(7, 8, 13, 0.74);
+}
+
+/* Doubled class: .admin-dialog's own width comes later in this file. */
+.admin-dialog.pause-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(640px, calc(100vw - 32px));
+  animation: pause-freeze 180ms ease-out;
+}
+
+@keyframes pause-freeze {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+.pause-head {
+  padding: 22px 24px 0;
+}
+
+.pause-context {
+  margin: 0;
+  color: var(--cyan);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.pause-head h2 {
+  margin: 4px 0 0;
+  color: var(--text);
+  font-size: clamp(40px, 7vw, 64px);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 0.92;
+  text-transform: uppercase;
+  text-shadow: 0 0 26px rgba(34, 211, 238, 0.5);
+}
+
+.pause-goal {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.pause-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  border-bottom: 1px solid var(--line);
+  padding: 18px 24px;
+}
+
+.pause-resume {
+  flex: 1 1 180px;
+}
+
+.pause-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 22px;
+  padding: 16px 24px;
+}
+
+.pause-section h3 {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.pause-list {
+  display: grid;
+  gap: 2px;
+}
+
+.pause-profile-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pause-profile-name > span:last-child {
+  overflow: hidden;
+  color: var(--green);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pause-keys {
+  display: grid;
+  gap: 9px;
+  margin: 0;
+}
+
+.pause-keys div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.pause-keys dt {
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pause-keys dd {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+}
+
+.pause-keys kbd {
+  color: var(--text);
+  padding: 3px 7px;
+  font-size: 11px;
+}
+
+.pause-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  border-top: 1px solid var(--line);
+  padding: 12px 24px 16px;
+}
+
+.pause-legal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+
+.pause-legal-link {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+.pause-legal-link:hover,
+.pause-legal-link:focus-visible {
+  color: var(--cyan);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.pause-signout {
+  border: 0;
+  background: none;
+  color: var(--danger);
+  padding: 6px 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.pause-signout:hover,
+.pause-signout:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* After a Versus or Skirmish round, the leaderboard offers the way on. */
+.high-score-round-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.high-score-round-actions .command-button {
+  flex: 1 1 140px;
 }
 
 /* Countdown and knockout callouts. They sit over the arena (above HUD content,
@@ -1139,13 +1326,6 @@ h5,
   width: 100%;
   height: 100%;
   object-fit: cover;
-}
-
-.admin-link:hover,
-.admin-link:focus-visible {
-  color: var(--cyan);
-  text-decoration: underline;
-  text-underline-offset: 4px;
 }
 
 .admin-dialog-backdrop {
@@ -2185,9 +2365,6 @@ h5,
 }
 
 @media (max-width: 760px) {
-  .hud-legal-links {
-    gap: 8px;
-  }
 
   .profile-delete-actions {
     align-items: stretch;
@@ -2589,6 +2766,15 @@ h5,
   justify-content: flex-end;
   gap: 8px;
   max-width: min(520px, calc(100vw - 28px));
+  transition:
+    opacity 420ms ease,
+    transform 420ms ease;
+}
+
+/* Key hints show through the countdown, then step aside for the round. */
+.control-strip[data-visible="false"] {
+  opacity: 0;
+  transform: translateY(8px);
 }
 
 .key-chip {
@@ -2915,6 +3101,12 @@ h5,
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .control-strip,
+  .pause-dialog {
+    transition: none;
+    animation: none;
+  }
+
   .brawl-fuse-segment[data-lit="true"],
   .auth-lineup-slot,
   .campaign-result-stars .campaign-star[data-earned="true"] {
@@ -3921,19 +4113,6 @@ h5,
   white-space: nowrap;
 }
 
-/* An --amber pip marks the inline link until today's fuse is cleared. */
-.daily-link[data-cleared="false"]::before {
-  content: "";
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  margin-right: 6px;
-  border-radius: 999px;
-  background: var(--amber);
-  box-shadow: 0 0 8px rgba(245, 158, 11, 0.7);
-  vertical-align: 2px;
-}
-
 /* Title screen (TitleScreen.tsx): the first screen after sign-in. The arena is
    not mounted behind it, so it carries its own scroll; body never scrolls. */
 .title-screen {
@@ -4114,7 +4293,7 @@ h5,
   gap: 8px 22px;
 }
 
-.title-links button {
+.title-links > button {
   border: 0;
   background: none;
   color: var(--muted);
@@ -4125,8 +4304,8 @@ h5,
   text-transform: uppercase;
 }
 
-.title-links button:hover,
-.title-links button:focus-visible {
+.title-links > button:hover,
+.title-links > button:focus-visible {
   color: var(--cyan);
   outline: none;
   text-decoration: underline;
@@ -4415,6 +4594,9 @@ h5,
 .duel-header h1 { margin: 0; font-size: clamp(22px, 3vw, 36px); font-weight: 900; text-transform: uppercase; text-shadow: 0 0 22px var(--line); }
 .duel-header p { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
 .duel-header-actions { display: flex; align-items: center; gap: 12px; }
+/* Mid-round the friend match keeps only the round chip and Leave up top. */
+.duel-shell[data-phase="countdown"] .duel-header > div:first-child,
+.duel-shell[data-phase="playing"] .duel-header > div:first-child { visibility: hidden; }
 .duel-scoreboard { top: calc(100px + var(--safe-top)); left: 24px; right: 24px; display: flex; justify-content: space-between; gap: 24px; pointer-events: none; }
 .duel-player-label { display: grid; gap: 4px; max-width: 40%; }
 .duel-player-label strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; color: var(--cyan); }
@@ -4437,7 +4619,7 @@ h5,
 .duel-shell .command-button[aria-pressed="true"] { border-color: var(--green); color: var(--green); }
 .duel-shell .command-button.secondary { border-color: var(--line); }
 .duel-shell button:disabled { opacity: 0.5; cursor: default; }
-.duel-shell button:focus-visible, .command-row button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+.duel-shell button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
 .duel-countdown { position: absolute; z-index: 20; top: 45%; left: 50%; transform: translate(-50%, -50%); font-size: 96px; font-weight: 900; color: var(--green); text-align: center; text-shadow: 0 0 28px var(--line); }
 .duel-countdown span { display: block; font-size: 16px; text-transform: uppercase; }
 .duel-connection-banner { position: absolute; z-index: 20; top: 155px; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); padding: 10px 14px; border: 1px solid var(--amber); border-radius: 8px; background: var(--panel-strong); color: var(--amber); text-align: center; }
@@ -4565,7 +4747,6 @@ h5,
     padding: 16px 18px;
   }
 
-  .command-row .command-button { min-width: 0; padding: 8px 6px; font-size: 10px; }
   .duel-header { padding: calc(12px + var(--safe-top)) calc(12px + var(--safe-right)) 12px calc(12px + var(--safe-left)); align-items: flex-start; }
   .duel-header-actions { align-items: flex-end; flex-direction: column-reverse; gap: 6px; }
   .duel-header .hud-chip { max-width: 155px; }
@@ -4622,14 +4803,6 @@ h5,
     padding: 13px 16px;
   }
 
-  .account-name {
-    display: none;
-  }
-
-  .profile-trigger > span:last-child {
-    display: none;
-  }
-
   .admin-dialog-backdrop {
     align-items: end;
     justify-items: stretch;
@@ -4667,20 +4840,52 @@ h5,
     justify-content: flex-start;
   }
 
-  .hud-top {
-    align-items: stretch;
-    flex-direction: column;
-    /* Reserve the top-right corner for the profile avatar and Menu (about
-       130px), so the stat chips wrap beside them, never under them. */
-    padding-top: calc(clamp(14px, 2vw, 24px) + var(--safe-top));
-    padding-left: calc(clamp(14px, 2vw, 24px) + var(--safe-left));
-    padding-right: calc(150px + var(--safe-right));
+  .hud-cluster {
+    gap: 6px;
   }
 
-  .hud-cluster {
-    justify-content: flex-start;
-    max-width: none;
-    gap: 6px;
+  /* Pause is a square glyph button on phones; its name stays for screen readers. */
+  .pause-button {
+    justify-content: center;
+    min-width: 40px;
+    min-height: 32px;
+    padding: 6px 10px;
+  }
+
+  .pause-button-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .pause-head {
+    padding: 18px 18px 0;
+  }
+
+  .pause-actions {
+    padding: 14px 18px;
+  }
+
+  .pause-actions .command-button {
+    flex: 1 1 calc(50% - 5px);
+  }
+
+  .pause-actions .pause-resume {
+    flex-basis: 100%;
+  }
+
+  .pause-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    padding: 12px 18px;
+  }
+
+  .pause-foot {
+    padding: 10px 18px 14px;
   }
 
   /* Thin, single-line chips: label and value sit inline instead of stacked, with
@@ -4724,66 +4929,6 @@ h5,
     display: none;
   }
 
-  /* Use the short labels in the compact pill. */
-  .label-full {
-    display: none;
-  }
-
-  .label-compact {
-    display: inline;
-  }
-
-  /* Match-setup becomes ONE compact segmented toggle pill instead of two big
-     stacked buttons. The two existing buttons become the pill's segments.
-     :where() scopes this to the mode row without raising specificity, so the
-     buttons inside dialogs (Tracks, Discord party) keep their outlines. */
-  :where(.command-row) .command-button {
-    flex: 1 1 0;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    color: var(--muted);
-    padding: 8px 12px;
-    font-size: 11px;
-    text-align: center;
-  }
-
-  :where(.command-row) .command-button + .command-button {
-    border-left: 1px solid var(--line);
-  }
-
-  :where(.command-row) .command-button.secondary {
-    border-color: transparent;
-    background: transparent;
-  }
-
-  :where(.command-row) .command-button[aria-pressed="true"] {
-    border-color: transparent;
-    background: rgba(163, 230, 53, 0.16);
-    box-shadow: none;
-    color: var(--text);
-  }
-
-  /* Brand title is decorative — drop it on phones to free the top for the HUD. */
-  .brand-lockup {
-    display: none;
-  }
-
-  /* Compact match setup, pinned top-right clear of the bottom thumb zone. */
-  .match-actions {
-    top: calc(clamp(12px, 3vw, 20px) + var(--safe-top));
-    right: calc(clamp(12px, 3vw, 20px) + var(--safe-right));
-    bottom: auto;
-    left: auto;
-    align-items: flex-end;
-  }
-
-  /* The title screen picks the mode on phones (Main menu returns to it), so the
-     arena keeps only the avatar and Menu up here. */
-  .match-actions .command-row {
-    display: none;
-  }
-
   /* Bombs, Blast and Speed read as icon + number; the word stays for screen readers. */
   .hud-chip .metric-label-text {
     position: absolute;
@@ -4793,35 +4938,6 @@ h5,
     overflow: hidden;
     clip: rect(0 0 0 0);
     white-space: nowrap;
-  }
-
-  /* The two mode buttons fuse into a single segmented pill. */
-  .command-row {
-    width: 100%;
-    flex-direction: row;
-    flex-wrap: nowrap;
-    gap: 0;
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    overflow: hidden;
-    background: var(--panel);
-  }
-
-  .match-links {
-    justify-content: flex-end;
-  }
-
-  /* Compact layouts keep only the profile avatar and the Menu inline; the
-     secondary links live in the menu, which opens downward from this corner. */
-  .match-link-secondary {
-    display: none;
-  }
-
-  .shell-menu-panel {
-    top: calc(100% + 8px);
-    bottom: auto;
-    right: 0;
-    left: auto;
   }
 
   .bot-lab-grid {
@@ -5261,11 +5377,6 @@ h5,
     gap: 2px;
   }
 
-  /* Four modes don't fit the phone pill; Friend moves to the game menu. */
-  :where(.command-row) .command-button-friend {
-    display: none;
-  }
-
   .control-strip {
     display: none;
   }
@@ -5287,23 +5398,11 @@ h5,
 /* Touch tablets need the phone HUD compactness, but with more generous thumb
    zones so the arena remains the focus on iPad-sized screens. */
 @media (min-width: 761px) and (orientation: portrait) {
-  .app-frame[data-touch-controls="true"] .brand-lockup {
-    display: none;
-  }
-
   .app-frame[data-touch-controls="true"] .control-strip {
     display: none;
   }
 
-  .app-frame[data-touch-controls="true"] .hud-top {
-    align-items: stretch;
-    flex-direction: column;
-    padding-right: clamp(156px, 24vw, 220px);
-  }
-
   .app-frame[data-touch-controls="true"] .hud-cluster {
-    justify-content: flex-start;
-    max-width: none;
     gap: 7px;
   }
 
@@ -5336,77 +5435,6 @@ h5,
     height: 13px;
   }
 
-  .app-frame[data-touch-controls="true"] .label-full {
-    display: none;
-  }
-
-  .app-frame[data-touch-controls="true"] .label-compact {
-    display: inline;
-  }
-
-  .app-frame[data-touch-controls="true"] .match-actions {
-    top: calc(clamp(16px, 2.4vw, 24px) + var(--safe-top));
-    right: calc(clamp(16px, 2.4vw, 24px) + var(--safe-right));
-    bottom: auto;
-    left: auto;
-    align-items: flex-end;
-    width: clamp(176px, 28vw, 232px);
-  }
-
-  .app-frame[data-touch-controls="true"] .command-row {
-    width: 100%;
-    flex-direction: row;
-    flex-wrap: nowrap;
-    gap: 0;
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    overflow: hidden;
-    background: var(--panel);
-  }
-
-  .app-frame[data-touch-controls="true"] :where(.command-row) .command-button {
-    flex: 1 1 0;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    color: var(--muted);
-    padding: 9px 14px;
-    font-size: 12px;
-    text-align: center;
-  }
-
-  .app-frame[data-touch-controls="true"] :where(.command-row) .command-button + .command-button {
-    border-left: 1px solid var(--line);
-  }
-
-  .app-frame[data-touch-controls="true"] :where(.command-row) .command-button.secondary {
-    border-color: transparent;
-    background: transparent;
-  }
-
-  .app-frame[data-touch-controls="true"] :where(.command-row) .command-button[aria-pressed="true"] {
-    border-color: transparent;
-    background: rgba(163, 230, 53, 0.16);
-    box-shadow: none;
-    color: var(--text);
-  }
-
-  .app-frame[data-touch-controls="true"] .match-links {
-    justify-content: flex-end;
-  }
-  /* Compact layouts keep only the profile avatar and the Menu inline; the
-     secondary links live in the menu, which opens downward from this corner. */
-  .app-frame[data-touch-controls="true"] .match-link-secondary {
-    display: none;
-  }
-
-  .app-frame[data-touch-controls="true"] .shell-menu-panel {
-    top: calc(100% + 8px);
-    bottom: auto;
-    right: 0;
-    left: auto;
-  }
-
   .app-frame[data-touch-controls="true"] .touch-controls {
     display: flex;
     position: absolute;
@@ -5434,79 +5462,8 @@ h5,
 }
 
 @media (min-width: 761px) and (orientation: landscape) {
-  .app-frame[data-touch-controls="true"] .brand-lockup {
-    display: none;
-  }
-
   .app-frame[data-touch-controls="true"] .control-strip {
     display: none;
-  }
-
-  .app-frame[data-touch-controls="true"] .match-actions {
-    top: calc(14px + var(--safe-top));
-    left: calc(14px + var(--safe-left));
-    right: auto;
-    bottom: auto;
-    align-items: flex-start;
-    width: min(240px, 28vw);
-  }
-
-  /* Compact layout: secondary links move into the menu, which opens downward. */
-  .app-frame[data-touch-controls="true"] .match-link-secondary {
-    display: none;
-  }
-
-  .app-frame[data-touch-controls="true"] .shell-menu-panel {
-    top: calc(100% + 8px);
-    bottom: auto;
-    left: 0;
-    right: auto;
-  }
-
-  .app-frame[data-touch-controls="true"] .command-row {
-    width: 100%;
-    flex-direction: row;
-    flex-wrap: nowrap;
-    gap: 0;
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    overflow: hidden;
-    background: var(--panel);
-  }
-
-  .app-frame[data-touch-controls="true"] :where(.command-row) .command-button {
-    flex: 1 1 0;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    color: var(--muted);
-    padding: 9px 14px;
-    font-size: 12px;
-    text-align: center;
-  }
-
-  .app-frame[data-touch-controls="true"] :where(.command-row) .command-button + .command-button {
-    border-left: 1px solid var(--line);
-  }
-
-  .app-frame[data-touch-controls="true"] :where(.command-row) .command-button.secondary {
-    border-color: transparent;
-    background: transparent;
-  }
-
-  .app-frame[data-touch-controls="true"] :where(.command-row) .command-button[aria-pressed="true"] {
-    border-color: transparent;
-    background: rgba(163, 230, 53, 0.16);
-    box-shadow: none;
-    color: var(--text);
-  }
-
-  .app-frame[data-touch-controls="true"] .label-full {
-    display: none;
-  }
-
-  .app-frame[data-touch-controls="true"] .label-compact {
-    display: inline;
   }
 
   .app-frame[data-touch-controls="true"] .hud-chip.hud-chip-record {
@@ -5515,12 +5472,6 @@ h5,
 
   .app-frame[data-touch-controls="true"] .hud-chip.hud-chip-perks[data-empty="true"] {
     display: none;
-  }
-
-  .app-frame[data-touch-controls="true"] .hud-top {
-    justify-content: flex-end;
-    padding: clamp(12px, 1.8vw, 20px);
-    padding-left: 190px;
   }
 
   .app-frame[data-touch-controls="true"] .hud-cluster {
@@ -5597,92 +5548,38 @@ h5,
   .duel-connection-banner { top: 70px; }
   .brawl-scoreboard { top: 70px; }
 
-  .brand-lockup {
-    display: none;
-  }
-
   .control-strip {
     display: none;
-  }
-
-  .match-actions {
-    top: calc(10px + var(--safe-top));
-    left: calc(10px + var(--safe-left));
-    right: auto;
-    bottom: auto;
-    align-items: flex-start;
-    width: min(220px, 42vw);
-  }
-
-  /* Compact layout: secondary links move into the menu, which opens downward. */
-  .match-link-secondary {
-    display: none;
-  }
-
-  .shell-menu-panel {
-    top: calc(100% + 8px);
-    bottom: auto;
-    left: 0;
-    right: auto;
-  }
-
-  /* Same compact segmented pill as portrait (this block also matches landscape
-     phones wider than 760px, where the max-width rules don't apply). */
-  .command-row {
-    width: 100%;
-    flex-direction: row;
-    flex-wrap: nowrap;
-    gap: 0;
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    overflow: hidden;
-    background: var(--panel);
-  }
-
-  :where(.command-row) .command-button {
-    flex: 1 1 0;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    color: var(--muted);
-    padding: 8px 12px;
-    font-size: 11px;
-    text-align: center;
-  }
-
-  :where(.command-row) .command-button + .command-button {
-    border-left: 1px solid var(--line);
-  }
-
-  :where(.command-row) .command-button.secondary {
-    border-color: transparent;
-    background: transparent;
-  }
-
-  :where(.command-row) .command-button[aria-pressed="true"] {
-    border-color: transparent;
-    background: rgba(163, 230, 53, 0.16);
-    box-shadow: none;
-    color: var(--text);
-  }
-
-  .label-full {
-    display: none;
-  }
-
-  .label-compact {
-    display: inline;
   }
 
   .hud-chip.hud-chip-record {
     display: none;
   }
 
-  /* Keep the stat chips clear of the top-left match pill. */
   .hud-top {
-    justify-content: flex-end;
-    padding: clamp(8px, 2vh, 14px);
-    padding-left: 160px;
+    --hud-edge: clamp(6px, 2vh, 12px);
+  }
+
+  /* A short screen keeps the pause screen compact and lets its body scroll. */
+  .pause-head {
+    padding-top: 14px;
+  }
+
+  .pause-head h2 {
+    font-size: 34px;
+  }
+
+  .pause-goal {
+    margin-top: 6px;
+    font-size: 13px;
+  }
+
+  .pause-actions {
+    padding-block: 10px;
+  }
+
+  .pause-actions .command-button {
+    flex: 1 1 0;
   }
 
   /* Thin, single-line chips (matches portrait). */

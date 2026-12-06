@@ -16,12 +16,12 @@ too; see [section 9](#9-daily-fuse). Notes from the build:
   Overclocked toggle is session-only, so stored preferences are unchanged.
   Picking slot B's bot swaps the Bot Lab slots rather than creating a mirror
   skirmish.
-- Phones (≤760px): Friend moved from the mode pill into the game menu.
 - Bots don't model fuse timing (they flee any bomb), so stage data keeps
   `botFuseMs` at 1500 or more even though the bound allows 1200.
 - Megagrid camera: `computeFollowCamera` keeps the fit-to-screen path while tiles
-  stay at least 30px on screen. For boards larger than 13×11 the desktop fit
-  also reserves the HUD rows (`DESKTOP_HUD_BANDS`); otherwise the camera follows
+  stay at least 26px on screen. For boards larger than 13×11 the desktop fit
+  keeps the board under the HUD strip (the measured band, or
+  `DESKTOP_HUD_BANDS` before it is measured); otherwise the camera follows
   the player (about 11×9 tiles) with a minimap and edge arrows. 13×11 framing is
   unchanged on every device. The Open Core centre scales with board size.
 
@@ -289,20 +289,36 @@ the menu. Friend modes lead as two large tiles (**Play with a friend**, **Party
 Brawl**); the solo modes follow as rows: **Quick match** (Versus against the
 slot A bot, straight away), **Versus**, **Campaign**, **Daily Fuse** and **Bot
 Skirmish**. Versus, Campaign and Daily Fuse open their dialogs over the title
-screen and enter the arena when a fight starts. **Main menu** in `ShellMenu`
-unmounts the arena and returns here, as does leaving a friend lobby. On a
-device's first visit, How to play opens over the title screen.
+screen and enter the arena when a fight starts. **Main menu** on the pause
+screen or a results dialog unmounts the arena and returns here, as does leaving
+a friend lobby. On a device's first visit, How to play opens over the title
+screen. The title's **Menu** (`ShellMenu`) holds music, tracks, scores, bots,
+the legal pages and sign out.
 
-### In-arena mode row
+### In the arena: stat strip and pause screen
 
-`.command-row` becomes **Campaign · Versus · Skirmish · Friend**.
+A round shows only what the round needs, on every screen size:
 
-- Campaign is the primary (non-`secondary`) button and opens the Campaign
-  screen. "Local Match" becomes **Versus** and opens the opponent picker instead
-  of starting immediately.
-- Phones (≤760px) don't draw the row: the title screen picks the mode there,
-  and **Main menu** returns to it. The top-right keeps only the avatar and Menu.
-  The row stays in the DOM, so it still reports the current mode.
+- **Stat strip** (`.hud-top`): one row of one-line chips (status, bombs, blast,
+  speed, perks, then the stage, Daily modifier or record) and a **Pause** button
+  at the right end. No brand title, mode buttons or inline links.
+- **Key hints** (`.control-strip`, keyboard devices only) show through the
+  countdown and fade once the round is live.
+- **Pause screen** (`PauseScreen.tsx`), opened by Pause, Escape or switching
+  away from the tab: Resume, Restart round and Main menu; Music and Show blast
+  zones toggles; Tracks, High Scores, Bots, How to play, Settings, the Discord
+  party and Profile; a key list on keyboard devices; legal links and sign out.
+  A dialog opened from it closes back to it. Escape or a click outside resumes.
+- **Pausing really freezes the round.** `GameShell` passes `paused` to
+  `PhaserGame`, which sets the `paused` registry key; `ArenaScene` pauses its
+  scene (update, timers and tweens stop). Phaser's scene clock keeps following
+  the game loop, so on resume the scene moves its stored timestamps forward by
+  the pause (round clock, bot move times, shield grace, remote arming, kick
+  slides). A pause never counts against par time.
+- **After a round**, the results (Campaign, Daily Fuse, or High Scores after
+  Versus and Skirmish) offer the next step, including **Main menu**.
+- Friend matches are server-run and can't pause. Their header hides the brand
+  while a round counts down or plays, leaving the round chip and Leave.
 
 ### Phone arena layout
 
@@ -313,9 +329,11 @@ device's first visit, How to play opens over the title screen.
   reach the Activity's iframe in Discord's mobile app, and fall back to `env()`.
 - `GameShell` measures how far the HUD reaches down and the touch controls reach
   up (`useMeasuredBands`) and passes them to Phaser as
-  `touchControlsLayout.measured`. `computeReservedBands` uses them in portrait
-  instead of its fixed fallbacks, so chips that wrap, the D-pad's real size and
-  the safe areas never cover the board. With those bands and a 26px minimum
+  `touchControlsLayout.measured` (also when the game is first created, since the
+  bands are usually measured before Phaser loads). `computeReservedBands` uses
+  them in portrait instead of its fixed fallbacks, so chips that wrap, the
+  D-pad's real size and the safe areas never cover the board. On desktop and
+  landscape screens it reserves the measured strip height at the top. With those bands and a 26px minimum
   tile, the standard 13×11 board shows whole on 360px-wide phones; only Act 3's
   bigger boards follow the player.
 
@@ -514,12 +532,10 @@ touched. The briefing tells players that a new fuse lights at midnight UTC.
 
 ### UI
 
-- **Entry point:** the game menu (`ShellMenu`), on every screen size, with a
-  "Ready" or "Streak N" status. On desktop, an inline "Daily Fuse" link sits
-  with High Scores and shows an `--amber` pip until today is cleared. The mode
-  row already holds three segments on phones (Friend lives in the menu there),
-  so a fifth mode button would not fit at 360px. Daily isn't a campaign stage,
-  so it doesn't go on the Campaign screen either.
+- **Entry point:** the **Daily Fuse** row on the title screen, with a "Ready"
+  or "Streak N" status. Daily isn't a campaign stage, so it doesn't go on the
+  Campaign screen. After a round, its results dialog offers Play again, the
+  briefing and Main menu.
 - **Briefing (`DailyScreen`):** today's rule as the one loud `--amber` card,
   the opponents with their intel, board facts, the current streak as a large
   numeral, longest streak, days cleared and best time, and Play (or Replay once
@@ -565,7 +581,7 @@ cannot shift par times or stars unnoticed.
 The danger overlay that lights up the tiles a bomb will hit is hidden unless
 the player holds Vision. Bombs, fuse sparks, the urgent pulse and the off-screen
 bomb arrows still show. Spectators (Bot Skirmish, or a fighter who is out) see
-the overlay, and **Show blast zones** in the game menu turns it on for players
+the overlay, and **Show blast zones** on the pause screen turns it on for players
 who want it always (stored on the device). Bots read danger directly, so Vision
 never changes how they play.
 

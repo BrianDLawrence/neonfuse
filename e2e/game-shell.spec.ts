@@ -27,15 +27,22 @@ async function openShell(page: Page) {
   await expect(arenaCanvas(page)).toBeVisible();
 }
 
-// The in-arena mode pill. Phones hide it (the title screen picks modes there),
-// but it still reports the current mode.
-function modePill(page: Page, label: string) {
-  return page.locator(".command-row .command-button", { hasText: label });
+function pauseScreen(page: Page) {
+  return page.getByRole("dialog", { name: "Paused" });
 }
 
-async function openMenuItem(page: Page, label: string) {
-  await page.getByRole("button", { name: "Menu" }).click();
-  await page.locator(".shell-menu-item", { hasText: label }).click();
+async function openPause(page: Page) {
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await expect(pauseScreen(page)).toBeVisible();
+}
+
+// Menus live on the pause screen. A dialog opened from it closes back to it,
+// so open the pause screen only when it isn't already showing.
+async function openPauseItem(page: Page, name: string | RegExp) {
+  if (!(await pauseScreen(page).isVisible())) {
+    await openPause(page);
+  }
+  await pauseScreen(page).getByRole("button", { name }).click();
 }
 
 function statusChip(page: Page) {
@@ -59,9 +66,8 @@ test.describe("game shell", () => {
 
     await solo.getByRole("button", { name: "Quick match" }).click();
     await expect(arenaCanvas(page)).toBeVisible();
-    await expect(modePill(page, "Versus")).toHaveAttribute("aria-pressed", "true");
 
-    await openMenuItem(page, "Main menu");
+    await openPauseItem(page, "Main menu");
     await expect(page.getByRole("button", { name: "Quick match" })).toBeVisible();
     await expect(page.getByRole("region", { name: "Neon Fuse arena" })).toHaveCount(0);
   });
@@ -95,7 +101,6 @@ test.describe("game shell", () => {
     await recordRoundStatuses(page);
     await openShell(page);
 
-    await expect(modePill(page, "Versus")).toHaveAttribute("aria-pressed", "true");
     await expect.poll(() => roundStatuses(page), { timeout: 60_000 }).toContain("Live");
     // Each tick lasts 650ms of arena time, so check the recorded sequence rather than
     // racing the banner: it counted down 3-2-1 under "Get ready" before going live.
@@ -132,8 +137,9 @@ test.describe("game shell", () => {
     await versus.getByRole("button", { name: "Fight Volt Warden" }).click();
 
     await expect(versus).toBeHidden();
-    await expect(modePill(page, "Versus")).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator(".key-chip", { hasText: "Goal" })).toContainText("Blast Volt Warden");
+    await openPause(page);
+    await expect(pauseScreen(page)).toContainText("Versus Volt Warden");
   });
 
   test("clearing a bot's Act 2 stage unlocks its Overclocked variant in Versus", async ({ page }) => {
@@ -170,20 +176,59 @@ test.describe("game shell", () => {
     await expect(perks).toContainText("None");
   });
 
-  test("blast zones need Vision unless the player turns them on in the menu", async ({ page, isMobile }) => {
-    test.skip(isMobile, "the control strip is hidden on phones");
+  test("the arena shows only the stat strip and Pause; the menus wait on the pause screen", async ({ page }) => {
     await openShell(page);
 
-    const hint = page.locator(".control-strip");
-    await expect(hint).toContainText("Vision shows blast zones");
-    await openMenuItem(page, "Show blast zones");
-    await expect(hint).toContainText("Pulsing tiles: about to blow");
-    await page.getByRole("button", { name: "Menu" }).click();
-    await expect(page.locator(".shell-menu-item", { hasText: "Show blast zones" })).toHaveAttribute("aria-pressed", "true");
-    // The setting is kept on this device.
+    await expect(page.locator(".hud-top")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+    for (const name of ["Campaign", "Versus", "Bot Skirmish", "Play with a friend", "Menu"]) {
+      await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0);
+    }
+
+    await openPause(page);
+    const paused = pauseScreen(page);
+    for (const name of ["Resume", "Restart round", "Main menu", "Tracks", "High Scores", "Bots", "Settings"]) {
+      await expect(paused.getByRole("button", { name, exact: true })).toBeVisible();
+    }
+    await expect(paused.getByRole("link", { name: "Privacy" })).toBeVisible();
+    await expect(paused.getByRole("button", { name: "Sign out" })).toBeVisible();
+  });
+
+  test("Escape freezes the countdown behind the pause screen and Resume picks it up", async ({ page }) => {
+    test.slow();
+    await recordRoundStatuses(page);
+    await openShell(page);
+    await expect.poll(() => roundStatuses(page), { timeout: 30_000 }).toContain("3");
+
+    await page.keyboard.press("Escape");
+    const paused = pauseScreen(page);
+    await expect(paused).toBeVisible();
+    await expect(paused.getByRole("button", { name: "Resume" })).toBeFocused();
+
+    // Each tick is 650ms of arena time; a frozen round reports nothing new.
+    const frozen = await roundStatuses(page);
+    expect(frozen).not.toContain("Live");
+    await page.waitForTimeout(2_500);
+    expect(await roundStatuses(page)).toEqual(frozen);
+
+    await page.keyboard.press("Escape");
+    await expect(paused).toBeHidden();
+    await expect.poll(() => roundStatuses(page), { timeout: 60_000 }).toContain("Live");
+  });
+
+  test("Show blast zones is a pause-screen setting kept on this device", async ({ page }) => {
+    await openShell(page);
+
+    await openPause(page);
+    const toggle = pauseScreen(page).getByRole("button", { name: /Show blast zones/ });
+    await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+
     await page.reload();
     await page.getByRole("button", { name: "Quick match" }).click();
-    await expect(page.locator(".control-strip")).toContainText("Pulsing tiles: about to blow");
+    await openPause(page);
+    await expect(pauseScreen(page).getByRole("button", { name: /Show blast zones/ })).toHaveAttribute("aria-pressed", "true");
   });
 
   test("Bot Skirmish swaps the player loadout for bot readouts", async ({ page }) => {
@@ -191,7 +236,6 @@ test.describe("game shell", () => {
 
     await page.getByRole("button", { name: "Bot Skirmish" }).click();
 
-    await expect(modePill(page, "Skirmish")).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator(".bot-hud-chip")).toHaveCount(2);
     await expect(page.locator(".hud-chip", { hasText: "Bombs" })).toHaveCount(0);
   });
@@ -219,7 +263,6 @@ test.describe("game shell", () => {
     await campaign.getByRole("button", { name: "Start stage" }).click();
 
     await expect(campaign).toBeHidden();
-    await expect(modePill(page, "Campaign")).toHaveAttribute("aria-pressed", "true");
     const stageChip = page.locator(".hud-chip-stage");
     await expect(stageChip).toContainText("Stage 1-1");
     await expect(stageChip).toContainText("Fuse Rush");
@@ -302,11 +345,11 @@ test.describe("game shell", () => {
     await expect(statusChip(page)).toHaveText(/^[123]$|Fuse!|Live/);
   });
 
-  test("Daily Fuse opens today's briefing from the game menu and starts the round", async ({ page }) => {
+  test("Daily Fuse opens today's briefing from the title screen and starts the round", async ({ page }) => {
     await pinDailyClock(page);
-    await openShell(page);
+    await openTitle(page);
 
-    await openMenuItem(page, "Daily Fuse");
+    await page.getByRole("region", { name: "Solo" }).getByRole("button", { name: "Daily Fuse" }).click();
 
     const daily = page.getByRole("dialog", { name: "Daily Fuse" });
     await expect(daily).toBeVisible();
@@ -344,11 +387,11 @@ test.describe("game shell", () => {
       );
     }, DAILY_DAY);
     await pinDailyClock(page);
-    await openShell(page);
+    await openTitle(page);
 
-    await page.getByRole("button", { name: "Menu" }).click();
-    await expect(page.locator(".shell-menu-item", { hasText: "Daily Fuse" })).toContainText("Streak 3");
-    await page.locator(".shell-menu-item", { hasText: "Daily Fuse" }).click();
+    const dailyMode = page.getByRole("region", { name: "Solo" }).getByRole("button", { name: "Daily Fuse" });
+    await expect(dailyMode).toContainText("Streak 3");
+    await dailyMode.click();
 
     const daily = page.getByRole("dialog", { name: "Daily Fuse" });
     await expect(daily.locator(".daily-streak-count")).toHaveText("3");
@@ -360,14 +403,14 @@ test.describe("game shell", () => {
     await expect(daily).toBeHidden();
   });
 
-  test("the game menu opens with Escape-to-close and returns focus", async ({ page }) => {
-    await openShell(page);
+  test("the title screen menu opens with Escape-to-close and returns focus", async ({ page }) => {
+    await openTitle(page);
 
-    // Exact, so the open menu's "Main menu" item doesn't match too.
     const menuButton = page.getByRole("button", { name: "Menu", exact: true });
     await menuButton.click();
     await expect(menuButton).toHaveAttribute("aria-expanded", "true");
     await expect(page.locator(".shell-menu-item").first()).toBeFocused();
+    await expect(page.locator(".shell-menu-panel").getByRole("link", { name: "Privacy" })).toBeVisible();
 
     await page.keyboard.press("Escape");
     await expect(menuButton).toHaveAttribute("aria-expanded", "false");
@@ -377,7 +420,7 @@ test.describe("game shell", () => {
   test("Profile falls back to the account name while profile sync is offline", async ({ page }) => {
     await openShell(page);
 
-    await openMenuItem(page, "Profile");
+    await openPauseItem(page, /Profile$/);
 
     const profile = page.getByRole("dialog", { name: "Fighter Profile" });
     await expect(profile).toBeVisible();
@@ -397,7 +440,7 @@ test.describe("game shell", () => {
     await stubHighScores(page);
     await openShell(page);
 
-    await openMenuItem(page, "High Scores");
+    await openPauseItem(page, "High Scores");
 
     const scores = page.getByRole("dialog", { name: "High Scores" });
     await expect(scores).toBeVisible();
@@ -411,13 +454,13 @@ test.describe("game shell", () => {
   test("Tracks and Bot Lab open from the menu", async ({ page }) => {
     await openShell(page);
 
-    await openMenuItem(page, "Tracks");
+    await openPauseItem(page, "Tracks");
     const tracks = page.getByRole("dialog", { name: "Music" });
     await expect(tracks).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(tracks).toBeHidden();
 
-    await openMenuItem(page, "Bots");
+    await openPauseItem(page, "Bots");
     const botLab = page.getByRole("dialog", { name: "Bot Lab" });
     await expect(botLab).toBeVisible();
     await expect(botLab.getByLabel("Bot profile info")).toBeVisible();
@@ -447,7 +490,7 @@ test.describe("game shell", () => {
     await openShell(page);
     await expect(page.getByRole("dialog", { name: "How to play" })).toBeHidden();
 
-    await openMenuItem(page, "How to play");
+    await openPauseItem(page, "How to play");
     const guide = page.getByRole("dialog", { name: "How to play" });
     await expect(guide).toBeVisible();
     await expect(guide.getByRole("heading", { name: "Perks" })).toBeVisible();
@@ -455,7 +498,7 @@ test.describe("game shell", () => {
     await page.keyboard.press("Escape");
     await expect(guide).toBeHidden();
 
-    await openMenuItem(page, "Settings");
+    await openPauseItem(page, "Settings");
     const settings = page.getByRole("dialog", { name: "Settings" });
     await expect(settings).toBeVisible();
     await expect(settings.getByRole("slider", { name: "Music" })).toBeVisible();
