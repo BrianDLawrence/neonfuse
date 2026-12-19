@@ -11,7 +11,7 @@ export default function PrivacyPage() {
   return (
     <LegalPage
       activePath="/privacy"
-      effectiveDate="December 6, 2026"
+      effectiveDate="December 19, 2026"
       intro="This policy explains what Neon Fuse receives from Discord, what the game stores, why we use it, and how you can remove it."
       kicker="Neon Fuse // Data Protocol"
       title="Privacy Policy"
@@ -28,6 +28,12 @@ export default function PrivacyPage() {
         <h3>Discord and account data</h3>
         <ul>
           <li>Your Discord user ID, display name, and avatar.</li>
+          <li>
+            If you sign in through a web browser instead of the Discord Activity,
+            Discord also shares the email address on your Discord account. We store it
+            with your account record only because our sign-in system requires one. We
+            do not use it to contact you, show it to other players, or share it.
+          </li>
           <li>
             OAuth and Activity session data needed to authenticate you, including a
             short-lived Neon Fuse Activity session token.

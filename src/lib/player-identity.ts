@@ -74,7 +74,7 @@ export async function getAuthenticatedPlayer(request: Request): Promise<PlayerId
     legacyId: account ? session.user.id : undefined,
     authUserId: session.user.id,
     discordUserId: account?.accountId,
-    displayName: session.user.name || session.user.email,
+    displayName: session.user.name || "Neon Fuse player",
     avatarUrl: session.user.image ?? undefined,
     source: "web"
   };
