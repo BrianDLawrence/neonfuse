@@ -25,7 +25,7 @@
     "@better-auth/mongo-adapter": "1.7.14",
     "@discord/embedded-app-sdk": "^2.5.0",
     "better-auth": "1.7.14",
-    "mongodb": "^7.6.0",
+    "mongodb": "^7.10.1",
     "next": "^15.5.28",
     "phaser": "^3.88.0",
     "react": "^19.1.0",
@@ -52,6 +52,6 @@
     "eslint": "^9.26.0",
     "eslint-config-next": "^15.5.27",
     "typescript": "^5.8.0",
-    "vitest": "^4.1.11"
+    "vitest": "^4.1.12"
   }
 }
