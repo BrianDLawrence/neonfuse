@@ -178,7 +178,7 @@ function WebAuthGate() {
 
   return (
     <GameShell
-      accountName={session.user.name || session.user.email}
+      accountName={session.user.name || "Neon Fuse player"}
       onSignOut={async () => {
         await authClient.signOut();
         window.location.reload();
