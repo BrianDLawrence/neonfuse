@@ -13,6 +13,7 @@ vi.mock("@/lib/player-profiles", () => ({
   getOrCreatePlayerProfile: vi.fn(),
   updatePlayerProfile: vi.fn()
 }));
+vi.mock("@/lib/usage-rollup", () => ({ scheduleUsageRollup: vi.fn() }));
 
 import { ensureGameIndexes } from "@/lib/mongoIndexes";
 import { tryGetMongoDb } from "@/lib/mongodb";
@@ -20,6 +21,7 @@ import { getAuthenticatedPlayer } from "@/lib/player-identity";
 import { loadCampaignProgress, loadDailyProgress, loadPlayerCareer } from "@/lib/player-career";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { getOrCreatePlayerProfile, updatePlayerProfile } from "@/lib/player-profiles";
+import { scheduleUsageRollup } from "@/lib/usage-rollup";
 import { getActStages } from "@/game/simulation/campaign";
 import { GET, PATCH } from "./route";
 
@@ -93,6 +95,7 @@ describe("profile route", () => {
   it("returns career statistics derived from stored match results", async () => {
     vi.mocked(getOrCreatePlayerProfile).mockResolvedValue({
       created: false,
+      previous: null,
       profile: { playerId: player.id, stats: {}, progression: storedProgression } as never
     });
 
@@ -108,6 +111,7 @@ describe("profile route", () => {
   it("returns campaign progress derived from stored campaign rounds", async () => {
     vi.mocked(getOrCreatePlayerProfile).mockResolvedValue({
       created: false,
+      previous: null,
       profile: { playerId: player.id, stats: {}, progression: storedProgression } as never
     });
 
@@ -121,6 +125,7 @@ describe("profile route", () => {
   it("returns the Daily Fuse streak derived from stored daily rounds", async () => {
     vi.mocked(getOrCreatePlayerProfile).mockResolvedValue({
       created: false,
+      previous: null,
       profile: { playerId: player.id, stats: {}, progression: storedProgression } as never
     });
 
@@ -213,6 +218,7 @@ describe("profile route", () => {
     });
     vi.mocked(getOrCreatePlayerProfile).mockResolvedValue({
       created: false,
+      previous: null,
       profile: {
         playerId: player.id,
         stats: {},
@@ -246,5 +252,81 @@ describe("profile route", () => {
       equippedTitle: "arena-breaker"
     });
     expect(payload.profile.progression.equippedTitle).toBe("arena-breaker");
+  });
+
+  describe("daily usage rollup", () => {
+    const previous = {
+      createdAt: new Date("2026-12-01T00:00:00.000Z"),
+      lastSeenAt: new Date("2026-12-19T10:00:00.000Z"),
+      source: "web" as const
+    };
+
+    beforeEach(() => {
+      vi.mocked(getOrCreatePlayerProfile).mockResolvedValue({
+        created: false,
+        previous,
+        profile: { playerId: player.id, stats: {}, progression: storedProgression } as never
+      });
+    });
+
+    it("counts each profile load once, with the same clock as the profile upsert", async () => {
+      const response = await GET(new Request("http://localhost/api/profile"));
+
+      expect(response.status).toBe(200);
+      expect(scheduleUsageRollup).toHaveBeenCalledOnce();
+      const [rollupDb, rollupPrevious, rollupNow, rollupSource] =
+        vi.mocked(scheduleUsageRollup).mock.calls[0] ?? [];
+      expect(rollupDb).toBe(db);
+      expect(rollupPrevious).toBe(previous);
+      expect(rollupSource).toBe("web");
+      expect(vi.mocked(getOrCreatePlayerProfile).mock.calls[0]?.[2]).toBe(rollupNow);
+    });
+
+    it("keeps the pre-load state out of the response", async () => {
+      const payload = await (await GET(new Request("http://localhost/api/profile"))).json();
+
+      expect(payload).not.toHaveProperty("previous");
+      expect(payload.created).toBe(false);
+    });
+
+    it("returns the same profile when the rollup write fails", async () => {
+      const actual = await vi.importActual<typeof import("@/lib/usage-rollup")>("@/lib/usage-rollup");
+      let rollup: Promise<void> | undefined;
+      vi.mocked(scheduleUsageRollup).mockImplementation((...args) => {
+        rollup = actual.scheduleUsageRollup(...args);
+        return rollup;
+      });
+      const updateOne = vi.fn().mockRejectedValue(new Error("usage_daily write timed out"));
+      db.collection.mockImplementation(() => ({ updateOne }));
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+      const response = await GET(new Request("http://localhost/api/profile"));
+      const payload = await response.json();
+      await rollup;
+
+      expect(response.status).toBe(200);
+      expect(payload.ok).toBe(true);
+      expect(payload.profile.stats.bestScore).toBe(4500);
+      expect(updateOne).toHaveBeenCalledOnce();
+      expect(warn.mock.calls.some(([line]) => String(line).includes("usage.rollup.failed"))).toBe(true);
+      warn.mockRestore();
+    });
+
+    it("does not count preference updates as app opens", async () => {
+      vi.mocked(updatePlayerProfile).mockResolvedValue({
+        playerId: player.id,
+        progression: storedProgression
+      } as never);
+
+      await PATCH(
+        new Request("http://localhost/api/profile", {
+          method: "PATCH",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ preferences: { musicEnabled: false } })
+        })
+      );
+
+      expect(scheduleUsageRollup).not.toHaveBeenCalled();
+    });
   });
 });

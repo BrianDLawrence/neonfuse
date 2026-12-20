@@ -5,7 +5,8 @@ import {
   DEFAULT_PROFILE_PREFERENCES,
   EMPTY_PROFILE_MATCH_STATS,
   type PlayerProfile,
-  type ProfilePreferences
+  type ProfilePreferences,
+  type ProfileSurface
 } from "@/lib/player-profile-types";
 import type { PlayerProfilePatch } from "@/lib/schemas/profile";
 
@@ -17,6 +18,22 @@ type PlayerProfileDocument = Omit<
   createdAt: Date;
   updatedAt: Date;
   lastSeenAt: Date;
+  /**
+   * When the player last loaded their profile on each surface. Server-only: it is
+   * never sent to the browser, and profiles created before it existed lack it.
+   */
+  lastSeenBySurface?: Partial<Record<ProfileSurface, Date>>;
+};
+
+/**
+ * The profile's state just before this load, used only to count daily usage.
+ * `null` means the profile was created by this load.
+ */
+export type PreviousProfileVisit = {
+  createdAt: Date;
+  lastSeenAt: Date;
+  source: ProfileSurface;
+  lastSeenBySurface?: Partial<Record<ProfileSurface, Date>>;
 };
 
 const COLLECTION_NAME = "player_profiles";
@@ -73,26 +90,28 @@ export function profileDocumentToView(document: WithId<PlayerProfileDocument>): 
 
 export async function getOrCreatePlayerProfile(
   db: Db,
-  player: PlayerIdentity
-): Promise<{ profile: PlayerProfile; created: boolean }> {
-  const now = new Date();
-  const result = await db.collection<PlayerProfileDocument>(COLLECTION_NAME).updateOne(
+  player: PlayerIdentity,
+  now: Date = new Date()
+): Promise<{ profile: PlayerProfile; created: boolean; previous: PreviousProfileVisit | null }> {
+  const collection = db.collection<PlayerProfileDocument>(COLLECTION_NAME);
+  // One upsert that also hands back the document as it was, so the usage rollup
+  // can tell a first visit of the day without storing anything new about it.
+  const before = await collection.findOneAndUpdate(
     { playerId: player.id },
     {
       $set: {
         identity: identityFields(player, now),
-        lastSeenAt: now
+        lastSeenAt: now,
+        [`lastSeenBySurface.${player.source}`]: now
       },
       $setOnInsert: {
         playerId: player.id,
         ...defaultDocument(now)
       }
     },
-    { upsert: true }
+    { upsert: true, returnDocument: "before" }
   );
-  const document = await db
-    .collection<PlayerProfileDocument>(COLLECTION_NAME)
-    .findOne({ playerId: player.id });
+  const document = await collection.findOne({ playerId: player.id });
 
   if (!document) {
     throw new Error("Player profile was not available after upsert.");
@@ -100,7 +119,15 @@ export async function getOrCreatePlayerProfile(
 
   return {
     profile: profileDocumentToView(document),
-    created: result.upsertedCount === 1
+    created: before === null,
+    previous: before
+      ? {
+          createdAt: before.createdAt,
+          lastSeenAt: before.lastSeenAt,
+          source: before.identity.source,
+          ...(before.lastSeenBySurface ? { lastSeenBySurface: before.lastSeenBySurface } : {})
+        }
+      : null
   };
 }
 

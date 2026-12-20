@@ -141,6 +141,19 @@ derived by `getAuthenticatedPlayer`, never a mutable Discord name or avatar URL.
 - Local progression is suitable for personal milestones, not scarce rewards or
   competitive rank, until local match facts become authoritative.
 - A future denormalized projection must preserve `roundId` as its idempotency key.
+- The profile also keeps `lastSeenAt` and server-only `lastSeenBySurface.{web,discord-activity}`
+  (when the player last loaded their profile on each surface). Neither is sent to
+  the browser; both go with the profile on account deletion.
+- `matches` documents carry a server-set `source` (`web` or `discord-activity`)
+  taken from the authenticated identity, never from the request body.
+- The profile upsert returns the document as it was before the load
+  (`returnDocument: "before"`). `src/lib/usage-rollup.ts` turns that into a pure
+  `$inc` plan for the `usage_daily` collection: one document per UTC day
+  (`_id: "YYYY-MM-DD"`) holding counters only (`opens`, `active`, `activeByAge`),
+  with no player IDs, names or hashes. Only `GET /api/profile` counts an open. The
+  write runs after the response through `src/lib/after-response.ts` and can never
+  change or fail the profile response. Account deletion needs nothing from
+  `usage_daily` because it holds no per-person data.
 
 ## Discord Social Layer
 
