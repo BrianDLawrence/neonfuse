@@ -107,13 +107,18 @@ h5,
 .legal-nav a,
 .music-track-tag,
 .music-track-title strong,
+.ops-card-head h3,
+.ops-chart-svg text,
 .ops-details summary,
 .ops-facts dt,
 .ops-fuse-label,
 .ops-fuse-level,
 .ops-fuse-value,
+.ops-legend,
+.ops-retention-cell strong,
 .ops-state,
 .ops-table th,
+.ops-toolbar h2,
 .party-member-record > span,
 .brawl-seat-kind,
 .brawl-scoreboard-seat strong,
@@ -5694,6 +5699,8 @@ h5,
 }
 
 .ops-refresh:focus-visible,
+.ops-segmented .command-button:focus-visible,
+.ops-chart-plot:focus-visible,
 .ops-details summary:focus-visible,
 .ops-table-scroll:focus-visible {
   outline: 2px solid var(--cyan);
@@ -5735,6 +5742,7 @@ h5,
 }
 
 .ops-card-head h2,
+.ops-card-head h3,
 .ops-capacity h2 {
   margin: 0;
   font-size: 15px;
@@ -6012,8 +6020,338 @@ h5,
   padding-top: 16px;
 }
 
+/* Usage section of /admin. Thin marks on a quiet grid; series colours follow
+   the screen's meaning (cyan = Discord Activity, amber = web) and every line is
+   also named in a legend, at its end, and in the numbers table. */
+.ops-usage {
+  display: grid;
+  gap: 14px;
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+}
+
+.ops-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px 20px;
+}
+
+.ops-toolbar h2 {
+  margin: 0;
+  font-size: clamp(18px, 2.4vw, 22px);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ops-segmented {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ops-segmented .command-button {
+  min-height: 40px;
+  padding: 8px 12px;
+  font-size: 12px;
+}
+
+.ops-usage-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.ops-usage-card {
+  min-width: 0;
+}
+
+.ops-usage-card[data-wide="true"] {
+  grid-column: 1 / -1;
+}
+
+.ops-usage-split {
+  display: grid;
+  grid-template-columns: minmax(180px, 230px) minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+
+.ops-usage-facts dd {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.ops-skeleton {
+  min-height: 220px;
+  background: linear-gradient(90deg, var(--panel), rgba(34, 211, 238, 0.06), var(--panel));
+  background-size: 200% 100%;
+  animation: ops-skeleton-sweep 1.6s ease-in-out infinite;
+}
+
+@keyframes ops-skeleton-sweep {
+  from {
+    background-position: 100% 0;
+  }
+
+  to {
+    background-position: -100% 0;
+  }
+}
+
+.ops-chart {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+}
+
+.ops-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 0;
+  padding: 0;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  list-style: none;
+  text-transform: uppercase;
+}
+
+.ops-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.ops-legend-swatch {
+  width: 16px;
+  height: 0;
+  border-top: 2px solid var(--series);
+}
+
+.ops-legend [data-kind="bar"] .ops-legend-swatch {
+  width: 9px;
+  height: 11px;
+  border: 0;
+  border-radius: 2px;
+  background: var(--series);
+}
+
+.ops-legend [data-dashed="true"] .ops-legend-swatch {
+  border-top-style: dashed;
+}
+
+.ops-chart [data-tone="text"] {
+  --series: var(--text);
+}
+
+.ops-chart [data-tone="muted"] {
+  --series: var(--muted);
+}
+
+.ops-chart [data-tone="bar"] {
+  --series: color-mix(in srgb, var(--muted) 55%, transparent);
+}
+
+.ops-chart [data-tone="cyan"] {
+  --series: var(--cyan);
+}
+
+.ops-chart [data-tone="amber"] {
+  --series: var(--amber);
+}
+
+.ops-chart-plot {
+  min-width: 0;
+  border-radius: 4px;
+  touch-action: pan-y;
+}
+
+.ops-chart-svg {
+  display: block;
+  overflow: visible;
+}
+
+.ops-chart-svg text {
+  fill: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+
+.ops-chart-grid line {
+  stroke: rgba(148, 163, 184, 0.14);
+  stroke-width: 1;
+}
+
+.ops-chart-start line {
+  stroke: var(--line-strong);
+  stroke-dasharray: 3 4;
+  stroke-width: 1;
+}
+
+.ops-chart-svg .ops-chart-start text {
+  fill: var(--cyan);
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.ops-chart-svg .ops-chart-empty {
+  fill: var(--muted);
+  font-size: 13px;
+  text-transform: uppercase;
+}
+
+.ops-chart-bars rect {
+  fill: var(--series);
+}
+
+.ops-chart-bars rect[data-partial="true"] {
+  fill: transparent;
+  stroke: var(--series);
+  stroke-dasharray: 2 2;
+  stroke-width: 1.5;
+}
+
+.ops-chart-line path {
+  fill: none;
+  stroke: var(--series);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.ops-chart-line[data-dashed="true"] path {
+  stroke-dasharray: 5 4;
+}
+
+.ops-chart-line circle {
+  fill: var(--series);
+  stroke: var(--background-deep);
+  stroke-width: 2;
+}
+
+.ops-chart-line circle[data-partial="true"] {
+  fill: var(--background-deep);
+  stroke: var(--series);
+}
+
+.ops-chart-line .ops-chart-focus {
+  fill: var(--background-deep);
+  stroke: var(--series);
+  stroke-width: 2;
+}
+
+.ops-chart-cursor {
+  stroke: rgba(248, 250, 252, 0.35);
+  stroke-width: 1;
+}
+
+.ops-chart-svg .ops-chart-ends text {
+  fill: var(--text);
+  font-weight: 600;
+}
+
+.ops-readout {
+  min-height: 1.5em;
+  margin: 0;
+  color: var(--text);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tables with more than two columns: numbers and their headings line up on
+   the right, with room between columns. */
+.ops-usage .ops-table thead th:not(:first-child) {
+  text-align: right;
+}
+
+.ops-usage .ops-table th:not(:first-child),
+.ops-usage .ops-table td:not(:first-child) {
+  padding-left: 14px;
+}
+
+.ops-mode-table td:last-child {
+  width: 45%;
+}
+
+.ops-share {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.ops-share-track {
+  flex: 1 1 auto;
+  max-width: 180px;
+  height: 8px;
+}
+
+.ops-share-bar {
+  display: block;
+  height: 100%;
+  margin-left: auto;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--muted) 55%, transparent);
+}
+
+.ops-share > span:last-child {
+  min-width: 3.5ch;
+}
+
+.ops-table-tall {
+  max-height: 320px;
+  overflow-y: auto;
+  padding-right: 8px;
+}
+
+.ops-retention th,
+.ops-retention td {
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+.ops-retention-cell {
+  display: inline-grid;
+  justify-items: end;
+  gap: 1px;
+}
+
+.ops-retention-cell strong {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.ops-retention-cell small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.ops-retention-cell[data-tone="provisional"] strong {
+  color: var(--cyan);
+}
+
+.ops-retention-cell[data-tone="muted"] strong {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.ops-retention-summary th,
+.ops-retention-summary td {
+  border-bottom: 1px solid var(--line);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .ops-fuse-spark-star {
+  .ops-fuse-spark-star,
+  .ops-skeleton {
     animation: none;
   }
 }
@@ -6050,5 +6388,14 @@ h5,
   .ops-details summary {
     min-height: 44px;
     line-height: 44px;
+  }
+
+  .ops-usage-grid,
+  .ops-usage-split {
+    grid-template-columns: 1fr;
+  }
+
+  .ops-segmented .command-button {
+    min-height: 44px;
   }
 }

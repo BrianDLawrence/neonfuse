@@ -684,11 +684,11 @@
         <div class="status-summary" aria-label="Capability totals">
           <div class="implemented-count">
             <span>Implemented</span>
-            <strong>36</strong>
+            <strong>37</strong>
           </div>
           <div class="planned-count">
             <span>Planned</span>
-            <strong>5</strong>
+            <strong>4</strong>
           </div>
         </div>
       </header>
@@ -946,9 +946,9 @@
                     <strong>Production hosting + health</strong>
                     <span>neonfuse.app on Vercel, always-on realtime on Render, health probes.</span>
                   </button>
-                  <button class="capability-node" type="button" aria-pressed="false" data-capability="admin" data-status="planned">
+                  <button class="capability-node" type="button" aria-pressed="false" data-capability="admin" data-status="implemented">
                     <strong>Owner admin + usage</strong>
-                    <span>Owner-only page for usage and health, signed in with Discord.</span>
+                    <span>Owner-only /admin: health, daily players, rounds and return rates.</span>
                   </button>
                 </div>
               </section>
@@ -1026,7 +1026,7 @@
                 <li><span class="review-index">03</span><span><strong>Separate competitive rewards.</strong> Keep local achievements, campaign stars and clear times cosmetic until local match facts have an authoritative source. The shipped Act-clear achievements follow this rule.</span></li>
                 <li><span class="review-index">04</span><span><strong>Decompose orchestration.</strong> <code>ArenaScene</code> (about 1,100 lines) and <code>GameShell</code> (about 1,400) now carry campaign, Versus and Megagrid logic. Keep extracting focused React dialogs/hooks and Phaser round systems as features grow.</span></li>
                 <li><span class="review-index">05</span><span><strong>Bound client-reported scores.</strong> The leaderboard is public, and a high-score entry only needs a match the player owns, whose facts the client reported. Add plausibility limits per mode until local results can be verified.</span></li>
-                <li><span class="review-index">06</span><span><strong>Add usage visibility.</strong> Only profile and match counts exist; daily active players, launches and returning players are not recorded. The planned admin page needs counters that start now, because history cannot be rebuilt.</span></li>
+                <li><span class="review-index">06</span><span><strong>Grow usage history.</strong> The owner screen now shows daily players, opens, rounds and return rates, but daily counters only began on 20 December 2026. Still open: "played again" retention from rounds, a daily weekly/monthly-active snapshot, web-versus-Discord rounds and server counts.</span></li>
                 <li><span class="review-index">07</span><span><strong>Re-test campaign par times.</strong> Vision hides blast zones by default, so star thresholds set earlier have not been played under the current rules.</span></li>
                 <li><span class="review-index">08</span><span><strong>Teach bots about fuses.</strong> Bots flee any bomb and do not model fuse timing, so stage data keeps <code>botFuseMs</code> at 1500 or more even though the bound allows 1200. Fuse-aware bots would unlock harder tuning.</span></li>
               </ol>
@@ -1036,7 +1036,7 @@
       </main>
 
       <footer class="capability-footer">
-        <p>Reviewed against repository code · 20 December 2026 · main @ 4f50851</p>
+        <p>Reviewed against repository code · 20 December 2026 · main @ baf1b14 + admin usage</p>
         <p>Solid = implemented · Dashed = planned</p>
       </footer>
     </div>
@@ -1348,12 +1348,12 @@
           boundary: "Rooms and ticket nonces are process-local, so exactly one realtime replica is allowed; connections are capped at 200 and rooms at 100."
         },
         admin: {
-          status: "planned",
+          status: "implemented",
           title: "Owner admin + usage",
-          summary: "An owner-only /admin page opened in a normal browser and signed in with Discord, showing player counts, matches by mode, daily activity and the health of the app and realtime server.",
-          owner: "Future Next route + server-side Discord-ID allowlist + daily usage counters",
-          code: ["docs/ARCHITECTURE.md", "src/lib/music-track-editors.ts"],
-          boundary: "Authorization is checked on the server for every request and fails closed; non-owners see a 404, Activity sessions never grant access, and any new counters are disclosed on the Privacy page and hold no per-person data."
+          summary: "An owner-only /admin page, opened in a normal browser signed in with Discord, shows app, realtime and database health with capacity gauges, then usage in UTC days: players and new players, active players and opens on the web and in Discord, rounds by mode, Daily Fuse, the campaign funnel and day 1/7/14/30 return rates.",
+          owner: "Admin page + /api/admin/health + /api/admin/usage + counters-only usage_daily rollup",
+          code: ["src/app/admin/page.tsx", "src/lib/admin-access.ts", "src/app/api/admin/usage/route.ts", "src/lib/admin-usage.ts", "src/lib/usage-rollup.ts", "src/components/admin/UsagePanel.tsx"],
+          boundary: "Authorization is checked on the server for every request and fails closed; non-owners see a 404 on every method, Activity sessions never grant access, the daily counters are disclosed on the Privacy page and hold no per-person data, and the usage API returns counts and day keys only."
         },
         "llm-bots": {
           status: "planned",
