@@ -1,12 +1,14 @@
 import { getAuthSession } from "@/lib/auth";
+import { betterAuthIdMatch, betterAuthIdToString } from "@/lib/better-auth-ids";
 import { findActivitySession } from "@/lib/activity-session";
 import { discordPlayerId } from "@/lib/discord-identity";
+import type { ObjectId } from "mongodb";
 import { getMongoClient } from "@/lib/mongodb";
 
 interface BetterAuthAccount {
   accountId: string;
   providerId: string;
-  userId: string;
+  userId: string | ObjectId;
 }
 
 export interface PlayerIdentity {
@@ -33,7 +35,7 @@ export async function findBetterAuthUserId(discordUserId: string): Promise<strin
     .collection<BetterAuthAccount>("account")
     .findOne({ providerId: "discord", accountId: discordUserId });
 
-  return account?.userId;
+  return account ? betterAuthIdToString(account.userId) : undefined;
 }
 
 export async function getAuthenticatedPlayer(request: Request): Promise<PlayerIdentity | null> {
@@ -67,7 +69,7 @@ export async function getAuthenticatedPlayer(request: Request): Promise<PlayerId
   const account = await getMongoClient()
     .db(process.env.MONGODB_DB ?? "neon-fuse")
     .collection<BetterAuthAccount>("account")
-    .findOne({ providerId: "discord", userId: session.user.id });
+    .findOne({ providerId: "discord", userId: betterAuthIdMatch([session.user.id]) });
 
   return {
     id: account ? discordPlayerId(account.accountId) : session.user.id,

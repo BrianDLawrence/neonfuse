@@ -22,7 +22,6 @@ vi.mock("@/lib/server-observability", () => ({
 }));
 
 import {
-  accountUserIdMatch,
   getAdminAccess,
   mayBeAdminRequest,
   parseAdminDiscordIds,
@@ -190,22 +189,6 @@ describe("getAdminAccess", () => {
       expect.objectContaining({ event: "admin.access.failed" }),
       error
     );
-  });
-});
-
-describe("accountUserIdMatch", () => {
-  it("matches both the string and ObjectId forms of a Better Auth user id", () => {
-    const id = "6aa257b3fd8f442671aa180c";
-    const match = accountUserIdMatch(id);
-
-    expect(match.$in).toHaveLength(2);
-    expect(match.$in[0]).toBe(id);
-    expect(String(match.$in[1])).toBe(id);
-    expect(typeof match.$in[1]).toBe("object");
-  });
-
-  it("keeps non-ObjectId ids as plain strings", () => {
-    expect(accountUserIdMatch("auth-user-1")).toEqual({ $in: ["auth-user-1"] });
   });
 });
 
