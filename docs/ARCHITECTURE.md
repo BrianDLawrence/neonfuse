@@ -183,7 +183,14 @@ unknown path. The page renders no data: the React dashboard in
 `src/components/admin/` fetches it from the admin API. Health reads reuse
 `src/lib/health.ts` (shared with the public `/api/health`) and
 `src/lib/admin-health.ts`, which fetches the realtime `/health` from an
-environment URL only. See [Operations](OPERATIONS.md#admin-usage-screen).
+environment URL only. Usage reads (`/api/admin/usage`) combine the counters-only
+`usage_daily` rollup with counts grouped inside MongoDB from `player_profiles`,
+`matches`, `duel_results` and `party_series` (`src/lib/admin-usage-queries.ts`);
+the day bucketing, "not counted" handling and retention maths are pure functions
+in `src/lib/admin-usage.ts`, and the charts are plain SVG in
+`src/components/admin/`. Only counts and day keys leave the server. Their read
+indexes come from `ensureAdminReadIndexes`, which only the admin route awaits.
+See [Operations](OPERATIONS.md#admin-usage-screen).
 
 ## Data Flow
 

@@ -26,3 +26,29 @@ export function ensureGameIndexes(db: Db) {
 
   return indexPromise;
 }
+
+let adminIndexPromise: Promise<void> | undefined;
+
+/**
+ * Read indexes for the owner usage screen (GET /api/admin/usage). Kept apart
+ * from ensureGameIndexes so player-facing routes never wait for these builds,
+ * and retried on the next request if a build fails.
+ */
+export function ensureAdminReadIndexes(db: Db) {
+  if (!adminIndexPromise) {
+    const promise = Promise.all([
+      db.collection("matches").createIndex({ createdAt: 1, mode: 1, accountId: 1 }),
+      db.collection("duel_results").createIndex({ createdAt: 1, mode: 1 }),
+      db.collection("party_series").createIndex({ createdAt: 1 }),
+      db.collection("player_profiles").createIndex({ createdAt: 1 }),
+      db.collection("player_profiles").createIndex({ lastSeenAt: 1 })
+    ]).then(() => undefined);
+
+    adminIndexPromise = promise;
+    promise.catch(() => {
+      if (adminIndexPromise === promise) adminIndexPromise = undefined;
+    });
+  }
+
+  return adminIndexPromise;
+}

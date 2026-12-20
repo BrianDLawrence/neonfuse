@@ -61,10 +61,10 @@ explicitly unranked environments.
 
 ## Admin usage screen
 
-`https://neonfuse.app/admin` is an owner-only screen. It currently shows a
-health strip: the web checks from `/api/health`, the realtime service's
-`/health`, MongoDB size and document counts, and capacity gauges. Usage charts
-follow in a later release.
+`https://neonfuse.app/admin` is an owner-only screen. It shows a health strip
+(the web checks from `/api/health`, the realtime service's `/health`, MongoDB
+size and document counts, and capacity gauges) and, below it, usage charts read
+from `/api/admin/usage` (see [Usage section](#usage-section)).
 
 Environment (Vercel **Production** only, then redeploy; nothing on Render):
 
@@ -109,8 +109,63 @@ Log events (single-line JSON, no identifiers):
 - `admin.denied` (info): a signed-in account that is not listed was refused.
 - `admin.disabled` (warn, once per instance): `ADMIN_DISCORD_IDS` has no valid ID.
 - `admin.access.failed` (error): the session lookup failed; the request got a 404.
+- `usage.query.failed` (warn, at most once a minute per section and instance):
+  one part of the usage section could not be read and shows as Unavailable.
+  `fields.section` names the part and `fields.timedOut` says whether it hit the
+  8 s query limit. No error text is logged.
+- `usage.indexes.failed` (error): the usage read indexes could not be built; the
+  reads still run, only slower, and the build is retried on the next request.
 
 Vercel keeps runtime logs only briefly, so these are not a long-term audit trail.
+
+### Usage section
+
+All days are **UTC days**, the same as Daily Fuse, and the last day is today,
+still counting. Choose 7, 30 or 90 days (`GET /api/admin/usage?range=7d|30d|90d`,
+default 30d; any other value is a 400 for the owner and the usual 404 for
+everyone else). Each range is read at most once a minute per server instance, so
+figures can be a minute old. The response holds counts and day keys only, never
+IDs, names or error text.
+
+What each part shows and where it comes from:
+
+| Part | Shows | Source | History |
+| --- | --- | --- | --- |
+| Players | All players; active in the last 24 h, 7 d, 30 d | `player_profiles` count and `lastSeenAt` (also moved by a settings save) | now |
+| Players chart | New players (bars), active players, players who finished a round | `player_profiles.createdAt`; `usage_daily.active.all`; distinct players in `matches` and `duel_results` | active from the rollup start, the rest full history |
+| Web and Discord | Active players or opens per surface | `usage_daily.active` / `usage_daily.opens` | rollup start |
+| Rounds | Finished rounds per day and by mode; Party Brawl series | `matches` (reported by the game), `duel_results` (no mode = duel, `party` = Party Brawl), `party_series` | full history |
+| Daily Fuse | Players, rounds and wins per puzzle date | `matches` with mode `daily`, by `dateKey` | full history |
+| Campaign | Players who played and who cleared each stage in the range | `matches` with mode `campaign` | full history |
+| Coming back | Day 1, 7, 14 and 30 return rates by join day | `usage_daily.activeByAge` ÷ new players that day | return days from the rollup start |
+
+**Not counted is not zero.** The daily counters started on **2026-12-20**
+(the first `usage_daily` document). Days before it show as *Not counted* and
+charts draw a gap with a "Counting began" mark; a later day with no document is a
+real 0. A player who stays in one tab past midnight UTC is not counted active the
+next day until they reload.
+
+**Reading Coming back.** Of the players whose profile was created on day X, Day
+N is the share who opened the game on exactly day X+N (not "within N days", which
+the counters cannot tell). Each cell shows the percent and "returned of joined",
+so small groups are not over-read. *Not yet* means the return day has not
+happened; *Not counted* means it came before the rollup started; a cyan value
+"so far" is today's and can still grow. The **All days** row sums only finished
+days. Players who joined on 2026-12-19 have the first Day 1 value (on
+2026-12-20); Day 7 values start from 2026-12-27. A rate is capped at 100 %,
+because a deleted account leaves the joined count but not past counters.
+
+**Known limits.** Rounds are as reported (solo rounds come from the game client,
+rate-limited). A person on both surfaces counts once in each surface line. A few
+players migrated from older IDs can count twice in "finished a round". New
+players are not split by surface because the profile only records the last
+surface used.
+
+**Indexes.** The first usage request after a deploy builds five read indexes
+(`matches {createdAt, mode, accountId}`, `duel_results {createdAt, mode}`,
+`party_series {createdAt}`, `player_profiles {createdAt}` and `{lastSeenAt}`),
+so it can take longer. Game routes never wait for these. If a collection grows to
+millions of rows, build them in Atlas before deploying.
 
 ## Usage rollup
 

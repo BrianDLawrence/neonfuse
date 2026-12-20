@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { HealthStrip } from "@/components/admin/HealthStrip";
+import { UsagePanel } from "@/components/admin/UsagePanel";
 import type { AdminHealthPayload } from "@/lib/ops-health";
 
 const HEALTH_REFRESH_MS = 30_000;
@@ -47,6 +48,7 @@ function failureMessage(status: number): string {
 export function AdminDashboard() {
   const [health, setHealth] = useState<AdminHealthPayload | null>(null);
   const [fetchState, setFetchState] = useState<FetchState>({ kind: "loading" });
+  const [usageRefresh, setUsageRefresh] = useState(0);
   const inFlight = useRef(false);
 
   const refresh = useCallback(async () => {
@@ -118,7 +120,10 @@ export function AdminDashboard() {
           </div>
           <button
             className="command-button ops-refresh"
-            onClick={() => void refresh()}
+            onClick={() => {
+              void refresh();
+              setUsageRefresh((value) => value + 1);
+            }}
             type="button"
           >
             Refresh
@@ -130,6 +135,8 @@ export function AdminDashboard() {
         ) : fetchState.kind === "loading" ? null : (
           <p className="ops-note">No reading yet.</p>
         )}
+
+        <UsagePanel refreshSignal={usageRefresh} />
 
         <footer className="ops-footer">
           <p className="ops-note">

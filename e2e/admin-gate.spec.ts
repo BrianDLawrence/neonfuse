@@ -46,7 +46,13 @@ test("the admin API answers every probe with a 404", async ({ request }) => {
     { cookie: "better-auth.session_token=forged.value", authorization: "Bearer x" }
   ];
 
-  for (const path of ["/api/admin/health", "/api/admin/usage"]) {
+  for (const path of [
+    "/api/admin/health",
+    "/api/admin/usage",
+    "/api/admin/usage?range=90d",
+    // An outsider gets the same 404 for a bad range, never the owner's 400.
+    "/api/admin/usage?range=bogus"
+  ]) {
     for (const headers of probes) {
       const response = await request.get(path, { headers });
       expect(response.status(), `${path} ${JSON.stringify(headers)}`).toBe(404);
@@ -57,8 +63,15 @@ test("the admin API answers every probe with a 404", async ({ request }) => {
       const response = await request[method](path, { data: {} });
       expect(response.status(), `${method.toUpperCase()} ${path}`).toBe(404);
     }
+
+    const options = await request.fetch(path, { method: "OPTIONS" });
+    expect(options.status(), `OPTIONS ${path}`).toBe(404);
+    expect(options.headers().allow, `OPTIONS ${path} allow`).toBeUndefined();
   }
 
-  const health = await request.get("/api/admin/health");
-  expect(health.headers()["cache-control"]).toBe("no-store");
+  for (const path of ["/api/admin/health", "/api/admin/usage"]) {
+    const response = await request.get(path);
+    expect(response.headers()["cache-control"], path).toBe("no-store");
+    expect(await response.text(), path).toBe("");
+  }
 });
