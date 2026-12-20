@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { toHighScoreEntry } from "./leaderboard";
+import { describe, expect, it, vi } from "vitest";
+import { MIN_FIRST_BLAST_MS, RANKED_BLOCK_LIMIT } from "@/game/simulation/plausibility";
+import { fetchHighScores, leaderboardQuery, toHighScoreEntry } from "./leaderboard";
 
 const storedScore = {
   matchId: "match-1",
@@ -25,5 +26,26 @@ describe("toHighScoreEntry", () => {
 
     expect(entry.playerName).toBe("NFX");
     expect(entry.rank).toBe(4);
+  });
+});
+
+describe("leaderboardQuery", () => {
+  it("shows only ranked modes whose facts fit the board", () => {
+    expect(leaderboardQuery("all")).toEqual({
+      mode: { $in: ["player-vs-bot", "bot-skirmish"] },
+      blocksCleared: { $lte: RANKED_BLOCK_LIMIT },
+      durationMs: { $gte: MIN_FIRST_BLAST_MS }
+    });
+    expect(leaderboardQuery("bot-skirmish").mode).toBe("bot-skirmish");
+  });
+
+  it("applies the bounds when reading the board", async () => {
+    const toArray = vi.fn().mockResolvedValue([]);
+    const find = vi.fn(() => ({ sort: () => ({ limit: () => ({ toArray }) }) }));
+    const db = { collection: () => ({ find }) };
+
+    await fetchHighScores(db as never, "all", 10);
+
+    expect(find).toHaveBeenCalledWith(leaderboardQuery("all"), expect.anything());
   });
 });

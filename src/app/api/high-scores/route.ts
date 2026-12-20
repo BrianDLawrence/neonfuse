@@ -1,5 +1,7 @@
 import { ObjectId } from "mongodb";
 import { NextResponse } from "next/server";
+import { isRankable, isRankedMode } from "@/game/simulation/plausibility";
+import { calculateRoundScore, type ScoreWinner } from "@/game/simulation/scoring";
 import { fetchHighScores, wouldQualifyForLeaderboard } from "@/lib/leaderboard";
 import { tryGetMongoDb } from "@/lib/mongodb";
 import { ensureGameIndexes } from "@/lib/mongoIndexes";
@@ -146,23 +148,53 @@ export async function POST(request: Request) {
     );
   }
 
+  // Campaign results are personal and unranked too.
+  if (!isRankedMode(String(match.mode))) {
+    return NextResponse.json(
+      { ok: false, error: "This match is not on the leaderboard" },
+      { status: 403 }
+    );
+  }
+
+  // The stored facts are client-reported, so check them again here: this also
+  // covers matches saved before the plausibility bounds existed.
+  const facts = {
+    mode: match.mode,
+    winner: match.winner as ScoreWinner,
+    durationMs: Number(match.durationMs),
+    blocksCleared: Number(match.blocksCleared)
+  };
+
+  if (!isRankable(facts)) {
+    return NextResponse.json(
+      { ok: false, error: "Score is not eligible for the leaderboard" },
+      { status: 422 }
+    );
+  }
+
   const entry = {
     accountId: player.id,
     matchId: parsed.data.matchId,
     visitorId: String(match.visitorId),
     playerName: player.displayName,
-    score: Number(match.score),
-    mode: match.mode,
-    winner: match.winner,
-    durationMs: Number(match.durationMs),
-    blocksCleared: Number(match.blocksCleared),
+    // Recomputed from the checked facts rather than trusting the stored score.
+    score: calculateRoundScore(facts),
+    mode: facts.mode,
+    winner: facts.winner,
+    durationMs: facts.durationMs,
+    blocksCleared: facts.blocksCleared,
     createdAt: match.createdAt instanceof Date ? match.createdAt : new Date()
   };
+
+  // One row per match: a resubmission can refresh the display name but never
+  // rewrite the recorded facts.
+  const { playerName, ...recordedFacts } = entry;
 
   await db.collection("high-scores").updateOne(
     { matchId: parsed.data.matchId },
     {
-      $set: entry
+      $set: { playerName },
+      $setOnInsert: recordedFacts
     },
     { upsert: true }
   );

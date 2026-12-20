@@ -269,7 +269,9 @@ follows the same pattern.
   server-derived value wins when it is available.
 - **Trust level:** results stay client-reported, like Local Match today. Campaign
   progress is personal and unranked, and it must not gate anything scarce. Stars
-  and clear times are not leaderboard material.
+  and clear times are not leaderboard material. `POST /api/high-scores` now
+  enforces that: it refuses a campaign match (403), and `POST /api/matches`
+  reports `qualifiesForLeaderboard: false` for it.
 
 Scoring gets a `campaign` entry in `MODE_BONUS` so campaign rounds still post a
 score for the personal-best line.
@@ -522,7 +524,8 @@ touched. The briefing tells players that a new fuse lights at midnight UTC.
   `MODE_BONUS` like a local match, but the route skips the leaderboard lookup
   and reports `qualifiesForLeaderboard: false`.
 - `POST /api/high-scores` refuses a daily match (403), so a client can't post
-  one by match ID. The high-score mode schema is unchanged.
+  one by match ID. The high-score mode schema is unchanged. Impossible block
+  counts for the day's board are rejected like any other mode.
 - Progress is derived from stored daily wins by `loadDailyProgress` (no new
   collection; the existing `{ accountId, mode, createdAt }` index covers it) and
   returned as `daily` by `GET /api/profile`. Daily rounds count as local matches

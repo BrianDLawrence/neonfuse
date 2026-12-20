@@ -76,8 +76,58 @@ describe("high-scores route", () => {
     expect(response.status).toBe(200);
     expect(updateOne).toHaveBeenCalledWith(
       { matchId },
-      { $set: expect.objectContaining({ matchId, mode: "player-vs-bot" }) },
+      {
+        $set: { playerName: player.displayName },
+        $setOnInsert: expect.objectContaining({ matchId, mode: "player-vs-bot" })
+      },
       { upsert: true }
     );
+  });
+
+  it("refuses a Campaign round", async () => {
+    findOne.mockResolvedValue({ ...storedMatch("campaign"), stageId: "1-1" });
+
+    const response = await submit();
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ ok: false, error: "This match is not on the leaderboard" });
+    expect(updateOne).not.toHaveBeenCalled();
+  });
+
+  it("refuses a stored match whose facts the game could not produce", async () => {
+    findOne.mockResolvedValue({ ...storedMatch("player-vs-bot"), durationMs: 0, blocksCleared: 500, score: 68_660 });
+
+    const response = await submit();
+
+    expect(response.status).toBe(422);
+    expect(await response.json()).toEqual({ ok: false, error: "Score is not eligible for the leaderboard" });
+    expect(updateOne).not.toHaveBeenCalled();
+  });
+
+  it("refuses a round faster than the first possible blast", async () => {
+    findOne.mockResolvedValue({ ...storedMatch("bot-skirmish"), winner: "bot-a", durationMs: 100 });
+
+    expect((await submit()).status).toBe(422);
+    expect(updateOne).not.toHaveBeenCalled();
+  });
+
+  it("recomputes the score from the stored facts instead of trusting the stored score", async () => {
+    findOne.mockResolvedValue({ ...storedMatch("player-vs-bot"), score: 99_999 });
+
+    const payload = await (await submit()).json();
+
+    // 1000 mode + 3000 win + 9 blocks * 125 + (180 - 40) * 12
+    expect(payload.entry.score).toBe(1000 + 3000 + 9 * 125 + 140 * 12);
+    expect(updateOne.mock.calls[0][1].$setOnInsert.score).toBe(payload.entry.score);
+  });
+
+  it("only refreshes the display name when the same match is submitted again", async () => {
+    findOne.mockResolvedValue(storedMatch("player-vs-bot"));
+
+    await submit();
+
+    const update = updateOne.mock.calls[0][1];
+    expect(Object.keys(update.$set)).toEqual(["playerName"]);
+    expect(update.$setOnInsert).not.toHaveProperty("playerName");
   });
 });

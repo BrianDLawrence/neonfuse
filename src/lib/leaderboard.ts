@@ -1,4 +1,5 @@
 import type { Db, Document } from "mongodb";
+import { MIN_FIRST_BLAST_MS, RANKED_BLOCK_LIMIT, RANKED_MODES } from "@/game/simulation/plausibility";
 import type { HighScoreMode } from "./schemas/high-score";
 
 export type HighScoreEntry = {
@@ -48,8 +49,21 @@ export function toHighScoreEntry(score: Document, index: number): HighScoreEntry
   };
 }
 
+/**
+ * The rows the board will show: ranked modes whose facts pass the same bounds
+ * as `isRankable`. Rows written before those bounds existed are hidden here,
+ * not deleted.
+ */
+export function leaderboardQuery(mode: HighScoreMode) {
+  return {
+    mode: mode === "all" ? { $in: [...RANKED_MODES] } : mode,
+    blocksCleared: { $lte: RANKED_BLOCK_LIMIT },
+    durationMs: { $gte: MIN_FIRST_BLAST_MS }
+  };
+}
+
 export async function fetchHighScores(db: Db, mode: HighScoreMode, limit: number) {
-  const query = mode === "all" ? {} : { mode };
+  const query = leaderboardQuery(mode);
   const scores = await db
     .collection("high-scores")
     .find(query, { projection: SCORE_PROJECTION })

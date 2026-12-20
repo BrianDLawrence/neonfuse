@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { isStageUnlocked } from "@/game/simulation/campaign";
 import { isDailyKeyInWindow } from "@/game/simulation/daily";
+import { findImplausibility, isRankable } from "@/game/simulation/plausibility";
 import { calculateRoundScore } from "@/game/simulation/scoring";
 import { fetchHighScores, wouldQualifyForLeaderboard } from "@/lib/leaderboard";
 import { tryGetMongoDb } from "@/lib/mongodb";
@@ -59,9 +60,16 @@ export async function POST(request: Request) {
     );
   }
 
+  // Facts the game cannot produce (more blocks than the board holds, a result
+  // before any bomb could explode) are refused before anything is stored.
+  if (findImplausibility(payload)) {
+    return NextResponse.json({ ok: false, error: "Match result is not possible" }, { status: 400 });
+  }
+
   const score = calculateRoundScore(payload);
-  // Daily Fuse rounds are personal and unranked, so they never reach the leaderboard.
-  const ranked = payload.mode !== "daily";
+  // Only Versus and Skirmish rounds can reach the leaderboard; Campaign and
+  // Daily Fuse are personal and unranked.
+  const ranked = isRankable(payload);
 
   const match = {
     accountId: player.id,
