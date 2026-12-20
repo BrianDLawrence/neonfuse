@@ -241,6 +241,22 @@ Horizontal scale needs all of the following as one design change:
 Until that work exists, scale the single instance vertically and keep the
 platform replica count at one.
 
+## Leaderboard integrity
+
+Match facts from local rounds are client-reported; see "Leaderboard trust
+boundary" in `ARCHITECTURE.md`. What to know when running it:
+
+- `POST /api/matches` answers `400 Match result is not possible` and
+  `POST /api/high-scores` answers `422 Score is not eligible for the leaderboard`
+  for facts the game cannot produce. Neither logs the payload, IDs or names.
+- Rows in `high-scores` that fall outside the bounds (mode other than
+  `player-vs-bot`/`bot-skirmish`, `blocksCleared` above the standard board's
+  soft-block count, `durationMs` under 250) are hidden from the board but still
+  in MongoDB. To audit them, query `high-scores` with the negation of
+  `leaderboardQuery` in `src/lib/leaderboard.ts`. Deleting them is a manual
+  owner decision.
+- A forged claim inside the bounds (about 11,000 points) is still possible.
+
 ## Incident response
 
 1. Confirm which health endpoint is failing and save its non-sensitive status.

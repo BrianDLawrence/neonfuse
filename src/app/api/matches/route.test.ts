@@ -156,6 +156,53 @@ describe("matches route", () => {
     });
   });
 
+  describe("plausibility", () => {
+    const versusRound = { ...campaignRound, mode: "player-vs-bot" };
+
+    it("rejects more cleared blocks than the board holds before touching MongoDB", async () => {
+      const response = await postMatch({ ...versusRound, durationMs: 0, blocksCleared: 500 });
+
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ ok: false, error: "Match result is not possible" });
+      expect(tryGetMongoDb).not.toHaveBeenCalled();
+      expect(insertOne).not.toHaveBeenCalled();
+    });
+
+    it("rejects a decisive round that ended before any bomb could explode", async () => {
+      const response = await postMatch({ ...versusRound, durationMs: 100, blocksCleared: 0 });
+
+      expect(response.status).toBe(400);
+      expect(tryGetMongoDb).not.toHaveBeenCalled();
+    });
+
+    it("bounds a campaign round by its own stage board", async () => {
+      const response = await postMatch({ ...campaignRound, stageId: "1-1", blocksCleared: 500 });
+
+      expect(response.status).toBe(400);
+      expect(loadCampaignProgress).not.toHaveBeenCalled();
+      expect(insertOne).not.toHaveBeenCalled();
+    });
+
+    it("still stores a plausible Versus round and ranks it", async () => {
+      const response = await postMatch(versusRound);
+      const payload = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(payload.qualifiesForLeaderboard).toBe(true);
+      expect(insertOne).toHaveBeenCalledOnce();
+    });
+
+    it("stores a Campaign round but never offers it to the leaderboard", async () => {
+      vi.mocked(loadCampaignProgress).mockResolvedValue({ stages: {} });
+
+      const payload = await (await postMatch({ ...campaignRound, stageId: "1-1" })).json();
+
+      expect(payload.qualifiesForLeaderboard).toBe(false);
+      expect(payload.topScores).toEqual([]);
+      expect(fetchHighScores).not.toHaveBeenCalled();
+    });
+  });
+
   it("does not check campaign progress for local matches", async () => {
     const response = await postMatch({ ...campaignRound, mode: "player-vs-bot" });
 

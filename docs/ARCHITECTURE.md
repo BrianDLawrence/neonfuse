@@ -110,6 +110,28 @@ Server state:
 - Leaderboards
 - Generated map or challenge metadata
 
+## Leaderboard trust boundary
+
+Local rounds run in the browser, so a match's winner, duration and cleared
+blocks are client-reported. The server cannot replay them. It bounds them with
+the pure rules in `src/game/simulation/plausibility.ts`:
+
+- `POST /api/matches` recomputes the score and rejects, with a 400 before any
+  MongoDB access, a result the game cannot produce: more cleared blocks than the
+  round's board holds (counted from `createArena`), or a decided or
+  block-clearing round shorter than the first possible blast (`REMOTE_ARM_MS`).
+- Only Versus and Skirmish rounds are leaderboard-eligible (`isRankable`).
+  Campaign and Daily Fuse stay personal and are never offered to the board.
+- `POST /api/high-scores` re-checks the stored facts (403 for an unranked mode,
+  422 for implausible facts), recomputes the score, and writes the recorded
+  facts once per match (`$setOnInsert`); a resubmission only refreshes the name.
+- `fetchHighScores` applies the same bounds when reading, so older rows outside
+  them are hidden, not deleted.
+
+These bounds shrink what a forger can claim; they do not verify honest play. A
+forged perfect clear (all blocks, first-blast speed) is still accepted. Closing
+that needs server-owned simulation, as duels already have.
+
 ## Player Profiles
 
 Better Auth owns authentication records; Neon Fuse owns gameplay profiles in the
