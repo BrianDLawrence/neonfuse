@@ -1,4 +1,5 @@
 import type { Db, Filter } from "mongodb";
+import { betterAuthIdMatch } from "@/lib/better-auth-ids";
 import type { PlayerIdentity } from "@/lib/player-identity";
 
 type DeletionDocument = Record<string, unknown>;
@@ -18,6 +19,14 @@ async function deleteFrom(
 ): Promise<number> {
   const result = await db.collection<DeletionDocument>(collectionName).deleteMany(filter);
   return result.deletedCount;
+}
+
+// Better Auth stores a user's own id as `_id` (an ObjectId); match the string
+// `id` field too in case an adapter version writes it.
+function userFilter(authUserIds: string[]): Filter<DeletionDocument> {
+  return {
+    $or: [{ _id: betterAuthIdMatch(authUserIds) }, { id: { $in: authUserIds } }]
+  } as Filter<DeletionDocument>;
 }
 
 export async function deletePlayerData(
@@ -47,9 +56,9 @@ export async function deletePlayerData(
 
   const authDeletionCounts = authUserIds.length
     ? await Promise.all([
-        deleteFrom(db, "account", { userId: { $in: authUserIds } }),
-        deleteFrom(db, "session", { userId: { $in: authUserIds } }),
-        deleteFrom(db, "user", { id: { $in: authUserIds } }),
+        deleteFrom(db, "account", { userId: betterAuthIdMatch(authUserIds) }),
+        deleteFrom(db, "session", { userId: betterAuthIdMatch(authUserIds) }),
+        deleteFrom(db, "user", userFilter(authUserIds)),
         deleteFrom(db, "verification", { identifier: { $in: authUserIds } })
       ])
     : [];

@@ -1,3 +1,4 @@
+import { ObjectId } from "mongodb";
 import { describe, expect, it, vi } from "vitest";
 import { deletePlayerData } from "@/lib/player-data-deletion";
 
@@ -52,5 +53,40 @@ describe("deletePlayerData", () => {
     expect(calls.find(({ collection }) => collection === "account")?.filter).toEqual({
       userId: { $in: ["auth-user", "legacy-player"] }
     });
+  });
+
+  it("matches Better Auth records stored under ObjectIds", async () => {
+    const calls: Array<{ collection: string; filter: unknown }> = [];
+    const db = {
+      collection: (collection: string) => ({
+        deleteMany: vi.fn(async (filter: unknown) => {
+          calls.push({ collection, filter });
+          return { deletedCount: 0 };
+        })
+      })
+    };
+    const authUserId = "6aa257b3fd8f442671aa180c";
+
+    await deletePlayerData(db as never, {
+      id: "discord-hash",
+      legacyId: authUserId,
+      authUserId,
+      displayName: "Fuse Pilot",
+      source: "web"
+    });
+
+    const filterFor = (collection: string) => calls.find((call) => call.collection === collection)?.filter as {
+      userId?: { $in: unknown[] };
+      $or?: Array<{ _id?: { $in: unknown[] } }>;
+    };
+
+    for (const collection of ["account", "session"]) {
+      const forms = filterFor(collection).userId?.$in ?? [];
+      expect(forms).toContain(authUserId);
+      expect(forms.some((form) => form instanceof ObjectId && form.toHexString() === authUserId)).toBe(true);
+    }
+
+    const userForms = filterFor("user").$or?.[0]?._id?.$in ?? [];
+    expect(userForms.some((form) => form instanceof ObjectId && form.toHexString() === authUserId)).toBe(true);
   });
 });
