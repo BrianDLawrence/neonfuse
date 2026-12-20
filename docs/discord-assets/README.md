@@ -9,7 +9,7 @@ Uploading them is a manual step in the portal.
 | File | Size | Portal slot | Limit |
 | --- | --- | --- | --- |
 | `app-icon.png` | 1024×1024 PNG, 595 KB | General Information → App Icon | 1024×1024 |
-| `cover-art.png` | 1024×576 PNG, 355 KB | Activities → Art Assets → Cover Art | 1024×576, under 10 MB |
+| `cover-art.png` | 1024×576 PNG, 355 KB | Activities → Art Assets → Cover Art, and Rich Presence → Art Assets → Cover Image | 1024×576, under 10 MB |
 | `background.png` | 1024×576 PNG, 387 KB | Activities → Art Assets → Background | 1024×576, under 10 MB |
 | `video-preview.mp4` | 640×360 H.264, 10.0 s, 30 fps, no sound, 411 KB | Activities → Art Assets → Video Preview | 640×360, 10 s, under 0.5 MB |
 
@@ -24,12 +24,24 @@ What each one shows:
 - **Video preview**: the first ten seconds of a real Versus round against Fuse
   Rush, from the "Fuse!" banner to a double blast.
 
+## Discovery screenshots
+
+The seven screenshots in Discovery → Discovery Settings → Media are in
+[`public/discovery/`](../../public/discovery/), because the portal takes links
+rather than uploads; [`discovery-listing.md`](discovery-listing.md) lists their
+URLs. They were captured once at 1600×900 (device scale 1.2, so 1920×1080) from
+the offline test build, with the session stubbed as in `e2e/fixtures.ts`, the
+player named Spark and some campaign progress seeded so the screens aren't
+empty. The Party Brawl shots use the Activity harness in `e2e/activity.ts`
+with two scripted players. Unlike the files above, no script regenerates them.
+
 ## Discovery listing text
 
 [`discovery-listing.md`](discovery-listing.md) holds the text saved in
 Discovery → Discovery Settings on 2026-12-19: the summary, language, support
-server, the expanded description, and links not yet added there. The portal is the live
-copy; update this file when you change the listing there, so the two agree.
+server, the Web App link, the Media screenshot links and the expanded
+description. The portal is the live copy; update this file when you change the
+listing there, so the two agree.
 
 ## Regenerating
 

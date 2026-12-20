@@ -15,10 +15,27 @@ English, US
 
 NeonFuse (a Community server, which Discord requires for the support server)
 
-## Links (optional, not added in the portal yet)
+## Media
 
-- https://neonfuse.app
-- https://neonfuse.app/support
+Seven 1920×1080 screenshots, in this order. The portal takes links, not
+uploads, so the files live in `public/discovery/` and are served by the site:
+
+1. https://neonfuse.app/discovery/1-versus-round.png
+2. https://neonfuse.app/discovery/2-party-brawl-round.png
+3. https://neonfuse.app/discovery/3-title.png
+4. https://neonfuse.app/discovery/4-party-brawl-lobby.png
+5. https://neonfuse.app/discovery/5-campaign.png
+6. https://neonfuse.app/discovery/6-daily-fuse.png
+7. https://neonfuse.app/discovery/7-versus-roster.png
+
+Keep these files at these paths while the listing links to them. To replace
+one, add the new file under a new name, update the link in the portal, then
+remove the old file.
+
+## Links
+
+- Web App: https://neonfuse.app (added in the portal)
+- https://neonfuse.app/support (optional, not added)
 
 ## Expanded description (markdown)
 
