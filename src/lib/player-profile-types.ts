@@ -52,12 +52,15 @@ export type DiscordPartyRoster = {
   members: DiscordPartyMember[];
 };
 
+/** Where the player opened the game: a web browser or the Discord Activity. */
+export type ProfileSurface = "web" | "discord-activity";
+
 export type PlayerProfile = {
   playerId: string;
   identity: {
     displayName: string;
     avatarUrl: string | null;
-    source: "web" | "discord-activity";
+    source: ProfileSurface;
     refreshedAt: string;
   };
   preferences: ProfilePreferences;

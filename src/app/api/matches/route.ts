@@ -65,6 +65,8 @@ export async function POST(request: Request) {
 
   const match = {
     accountId: player.id,
+    // Server-set from the authenticated session, never from the request body.
+    source: player.source,
     visitorId: payload.visitorId,
     mode: payload.mode,
     winner: payload.winner,

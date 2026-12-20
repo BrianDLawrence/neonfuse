@@ -8,6 +8,7 @@ import { getOrCreatePlayerProfile, updatePlayerProfile } from "@/lib/player-prof
 import { playerProfilePatchSchema } from "@/lib/schemas/profile";
 import { calculatePlayerProgression } from "@/game/simulation/progression";
 import { enforceRateLimit } from "@/lib/rate-limit";
+import { scheduleUsageRollup } from "@/lib/usage-rollup";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -49,7 +50,10 @@ export async function GET(request: Request) {
     return context.response;
   }
 
-  const result = await getOrCreatePlayerProfile(context.db, context.player);
+  const now = new Date();
+  const { previous, ...result } = await getOrCreatePlayerProfile(context.db, context.player, now);
+  // Counts this app open in the aggregate daily usage after the response is sent.
+  void scheduleUsageRollup(context.db, previous, now, context.player.source);
   const [stats, campaign, daily] = await Promise.all([
     loadPlayerCareer(context.db, context.player),
     loadCampaignProgress(context.db, context.player),

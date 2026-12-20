@@ -11,7 +11,7 @@ export default function PrivacyPage() {
   return (
     <LegalPage
       activePath="/privacy"
-      effectiveDate="December 19, 2026"
+      effectiveDate="December 20, 2026"
       intro="This policy explains what Neon Fuse receives from Discord, what the game stores, why we use it, and how you can remove it."
       kicker="Neon Fuse // Data Protocol"
       title="Privacy Policy"
@@ -57,6 +57,13 @@ export default function PrivacyPage() {
             and Party Brawl rounds and series, including which signed-in players
             took part in a duel or Party Brawl.
           </li>
+          <li>When you last opened the game, on the web or in Discord.</li>
+          <li>Whether each match was played on the web or in Discord.</li>
+          <li>
+            Aggregate daily usage counts (how many players opened the game each UTC
+            day, split by web and Discord, and how long since they first joined).
+            These counts contain no names or IDs.
+          </li>
           <li>
             A random visitor ID stored in your browser and a cookie so a saved match
             can be connected to the same play session.
@@ -80,6 +87,10 @@ export default function PrivacyPage() {
           <li>Operate local and multiplayer matches and display your current party.</li>
           <li>Save preferences, progression, match history, and leaderboards.</li>
           <li>Detect abuse, investigate failures, secure the service, and provide support.</li>
+          <li>
+            Measure how many people play and whether they come back, using aggregate
+            counts.
+          </li>
           <li>
             Improve game balance and reliability using aggregate or de-identified
             information.
@@ -129,6 +140,10 @@ export default function PrivacyPage() {
           <li>
             Profiles, matches, duels, Party Brawl rounds and series, scores, and
             account records remain while you use the service, unless you delete them.
+          </li>
+          <li>
+            Aggregate daily usage counts contain no personal identifiers and are kept
+            after you delete your account.
           </li>
           <li>
             Security logs and provider backups may remain for a limited period under
