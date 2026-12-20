@@ -1,3 +1,4 @@
+import { ObjectId } from "mongodb";
 import { auth, isAuthConfigured } from "@/lib/auth";
 import { getMongoDb } from "@/lib/mongodb";
 import {
@@ -64,7 +65,20 @@ export type AdminAccess =
 interface BetterAuthAccount {
   accountId: string;
   providerId: string;
-  userId: string;
+  userId: string | ObjectId;
+}
+
+/**
+ * Better Auth's Mongo adapter stores the account's `userId` as an ObjectId,
+ * while `session.user.id` is its string form, so a plain string match never
+ * finds the account. Match either form.
+ */
+export function accountUserIdMatch(sessionUserId: string): { $in: Array<string | ObjectId> } {
+  return {
+    $in: /^[0-9a-f]{24}$/i.test(sessionUserId)
+      ? [sessionUserId, new ObjectId(sessionUserId)]
+      : [sessionUserId]
+  };
 }
 
 const adminState = globalThis as typeof globalThis & {
@@ -118,7 +132,7 @@ export async function getAdminAccess(
 
     const account = await (await getMongoDb())
       .collection<BetterAuthAccount>("account")
-      .findOne({ providerId: "discord", userId: session.user.id });
+      .findOne({ providerId: "discord", userId: accountUserIdMatch(session.user.id) });
 
     if (!account?.accountId) {
       return { ok: false, reason: "no-discord-account" };
