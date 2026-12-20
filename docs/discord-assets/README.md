@@ -24,6 +24,13 @@ What each one shows:
 - **Video preview**: the first ten seconds of a real Versus round against Fuse
   Rush, from the "Fuse!" banner to a double blast.
 
+## Discovery listing text
+
+[`discovery-listing.md`](discovery-listing.md) holds the text saved in
+Discovery → Discovery Settings on 2026-12-19: the summary, language, support
+server, the expanded description, and links not yet added there. The portal is the live
+copy; update this file when you change the listing there, so the two agree.
+
 ## Regenerating
 
 ```bash
