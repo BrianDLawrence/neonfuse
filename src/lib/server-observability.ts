@@ -74,3 +74,20 @@ export function reportOperationalWarning(details: OperationalEvent): void {
     })
   );
 }
+
+/**
+ * Informational events (an owner opened the admin screen, for example) use the
+ * same sanitized single-line JSON as warnings and errors.
+ */
+export function reportOperationalInfo(details: OperationalEvent): void {
+  console.info(
+    JSON.stringify({
+      timestamp: new Date().toISOString(),
+      level: "info",
+      service: details.service,
+      event: cleanText(details.event),
+      summary: cleanText(details.summary),
+      fields: safeFields(details.fields)
+    })
+  );
+}

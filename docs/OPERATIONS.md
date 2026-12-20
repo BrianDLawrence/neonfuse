@@ -49,6 +49,7 @@ Alert on these event names:
 - `social.party.failed`
 - `multiplayer.ticket.failed`
 - `health.database.failed`
+- `admin.access.failed`
 - `server.startup.failed`
 - `result.persistence.failed`
 - `result.party.rejected` (a Party Brawl result failed its schema and was not
@@ -57,6 +58,59 @@ Alert on these event names:
 Treat `server.startup.failed` and sustained `result.persistence.failed` events as
 release-blocking. A `persistence.disabled` warning is expected only in local or
 explicitly unranked environments.
+
+## Admin usage screen
+
+`https://neonfuse.app/admin` is an owner-only screen. It currently shows a
+health strip: the web checks from `/api/health`, the realtime service's
+`/health`, MongoDB size and document counts, and capacity gauges. Usage charts
+follow in a later release.
+
+Environment (Vercel **Production** only, then redeploy; nothing on Render):
+
+| Variable | Required | Meaning |
+| --- | --- | --- |
+| `ADMIN_DISCORD_IDS` | yes | Discord user IDs allowed in, comma or space separated, at most 10. Copy yours with Discord's Developer Mode (User Settings → Advanced), then right-click your name → Copy User ID. |
+| `ADMIN_REALTIME_HEALTH_URL` | no | The realtime `/health` URL, `https://` only. Defaults to `NEXT_PUBLIC_MULTIPLAYER_URL` with `wss` → `https` and the path set to `/health`. |
+| `ADMIN_MONGO_STORAGE_LIMIT_MB` | no | Your MongoDB tier's storage limit in MB (512 on Atlas M0), to draw storage as a gauge. |
+
+To open it, sign in first at `https://neonfuse.app/` with **Continue with
+Discord**, then go to `https://neonfuse.app/admin`. There is no sign-in prompt or
+link to it in the game. It must be the primary domain (`BETTER_AUTH_URL`):
+`*.vercel.app` and Preview URLs do not carry the session, and inside the Discord
+Activity the page is always a 404 because the iframe has no web session cookie.
+
+**A 404 means one of:** not signed in on this domain, signed in with a Discord
+account that is not listed, `ADMIN_DISCORD_IDS` unset or invalid on this
+deployment, or no redeploy since it was set. The response is the same in every
+case on purpose. Check the Vercel logs for `admin.disabled` (the list has no
+valid ID) and `admin.denied` (a signed-in account that is not listed).
+
+Thresholds on the screen:
+
+- Capacity gauges (connections, rooms, storage) read **Review at 70 %** (140 of
+  200 connections, 70 of 100 rooms, the capacity-review line below) and
+  **Critical at 90 %**. A full Party Brawl takes 4 connections, so connections
+  bind first.
+- Realtime **Degraded** means it is running without persistence; **Unready**
+  means persistence failed; **Draining** means a deploy is replacing it. A small
+  "Up for" value is a recent restart. "Waiting to save" above zero and growing is
+  a result-write backlog.
+- Realtime **Unreachable** means no valid answer to `/health` within 4 seconds.
+  The URL comes only from the environment; redirects are refused.
+
+The health panel refreshes every 30 seconds while the tab is visible and is read
+at most once per 10 seconds per server instance. `/api/admin/*` allows 60
+requests a minute per client and is never cached.
+
+Log events (single-line JSON, no identifiers):
+
+- `admin.access` (info): an allowlisted owner opened the screen, once per page load.
+- `admin.denied` (info): a signed-in account that is not listed was refused.
+- `admin.disabled` (warn, once per instance): `ADMIN_DISCORD_IDS` has no valid ID.
+- `admin.access.failed` (error): the session lookup failed; the request got a 404.
+
+Vercel keeps runtime logs only briefly, so these are not a long-term audit trail.
 
 ## Initial realtime capacity
 

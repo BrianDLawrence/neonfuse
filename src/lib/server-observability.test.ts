@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   reportOperationalError,
+  reportOperationalInfo,
   reportOperationalWarning
 } from "./server-observability";
 
@@ -60,5 +61,24 @@ describe("server observability", () => {
     const event = String(output.mock.calls[0][0]);
     expect(event).toContain('"errorKind":"Error"');
     expect(event).not.toContain("private-secret-name");
+  });
+
+  it("emits info events through the same sanitizer", () => {
+    const output = vi.spyOn(console, "info").mockImplementation(() => undefined);
+
+    reportOperationalInfo({
+      service: "web",
+      event: "admin.access",
+      summary: "The owner\nopened the admin screen",
+      fields: { discordUserId: "123456789012345678", surface: "web" }
+    });
+
+    const event = String(output.mock.calls[0][0]);
+    expect(event).toContain('"level":"info"');
+    expect(event).toContain('"event":"admin.access"');
+    expect(event).toContain('"summary":"The owner opened the admin screen"');
+    expect(event).toContain('"discordUserId":"[redacted]"');
+    expect(event).not.toContain("123456789012345678");
+    expect(event).toContain('"surface":"web"');
   });
 });

@@ -9,6 +9,7 @@ const ephemeralSecret = randomBytes(32).toString("base64url");
 
 const RATE_LIMIT_POLICIES = {
   activitySession: { limit: 10, windowMs: 60_000 },
+  adminRead: { limit: 60, windowMs: 60_000 },
   authRead: { limit: 180, windowMs: 60_000 },
   authWrite: { limit: 20, windowMs: 10 * 60_000 },
   highScoreWrite: { limit: 30, windowMs: 60_000 },

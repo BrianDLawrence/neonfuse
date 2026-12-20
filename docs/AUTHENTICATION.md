@@ -49,6 +49,26 @@ The Discord Client ID is public, so the same value is intentionally supplied as
 - Public leaderboard reads remain available without authentication.
 - `/api/health` reports `authentication` as `configured` or `not-configured`.
 
+## Owner-only admin screen
+
+`/admin` and `/api/admin/*` are open only to the Discord accounts listed in
+`ADMIN_DISCORD_IDS` (comma or space separated user IDs, at most 10). The check in
+`src/lib/admin-access.ts`:
+
+- reads only the Better Auth session **cookie**. The `Authorization: Bearer`
+  header is never forwarded, so an Activity session cannot grant admin, and
+  `getAuthenticatedPlayer` is deliberately not used;
+- takes the Discord user ID from the Better Auth `account` link
+  (`providerId: "discord"`), never from a name or email;
+- fails closed: an unset, empty, all-invalid, or over-long list denies everyone,
+  and logs one `admin.disabled` warning per server instance.
+
+Every refusal (signed out, not listed, list unset) is the same 404 an unknown
+path gets. `MUSIC_TRACK_EDITOR_DISCORD_IDS` is a separate privilege and is not
+reused. Removing an ID needs a redeploy; signing out or deleting the account
+takes effect at once, because sessions are read from MongoDB on every request.
+See [the operations runbook](OPERATIONS.md#admin-usage-screen) for how to open it.
+
 The game still keeps its local visitor UUID for compatibility with existing
 leaderboard records, but that UUID is not accepted as proof of identity.
 

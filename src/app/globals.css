@@ -107,6 +107,13 @@ h5,
 .legal-nav a,
 .music-track-tag,
 .music-track-title strong,
+.ops-details summary,
+.ops-facts dt,
+.ops-fuse-label,
+.ops-fuse-level,
+.ops-fuse-value,
+.ops-state,
+.ops-table th,
 .party-member-record > span,
 .brawl-seat-kind,
 .brawl-scoreboard-seat strong,
@@ -4336,7 +4343,8 @@ h5,
 .daily-streak,
 .brawl-seat,
 .brawl-standing,
-.title-mode {
+.title-mode,
+.ops-card {
   --cut: 12px;
   --cut-line: var(--line);
   position: relative;
@@ -4370,7 +4378,8 @@ h5,
 .daily-streak::after,
 .brawl-seat::after,
 .brawl-standing::after,
-.title-mode::after {
+.title-mode::after,
+.ops-card::after {
   content: "";
   position: absolute;
   inset: -1px;
@@ -5638,5 +5647,408 @@ h5,
 
   .touch-button-reset {
     min-height: clamp(40px, 11vh, 56px);
+  }
+}
+
+/* Owner-only operations screen (/admin). Reuses the legal pages' scrolling
+   shell; "ops-" because "admin-" already names the game's dialogs. Flat and
+   quiet on purpose: the burning capacity fuse is the one loud element. */
+.ops-shell {
+  position: relative;
+  display: grid;
+  gap: 20px;
+  width: min(1080px, calc(100% - 40px));
+  margin: 0 auto;
+  padding: 24px 0 40px;
+}
+
+.ops-header {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 18px;
+}
+
+.ops-title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ops-title h1 {
+  margin: 0;
+  font-size: clamp(22px, 3vw, 30px);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ops-freshness {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ops-refresh {
+  min-height: 44px;
+}
+
+.ops-refresh:focus-visible,
+.ops-details summary:focus-visible,
+.ops-table-scroll:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+
+.ops-health {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.ops-card {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  padding: 16px;
+  box-shadow: inset 0 0 22px rgba(34, 211, 238, 0.05);
+}
+
+.ops-card[data-tone="bad"] {
+  --cut-line: color-mix(in srgb, var(--danger) 60%, transparent);
+  border-color: color-mix(in srgb, var(--danger) 60%, transparent);
+  box-shadow: inset 0 0 22px color-mix(in srgb, var(--danger) 10%, transparent);
+}
+
+.ops-card[data-tone="warn"] {
+  --cut-line: rgba(245, 158, 11, 0.5);
+  border-color: rgba(245, 158, 11, 0.5);
+}
+
+.ops-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ops-card-head h2,
+.ops-capacity h2 {
+  margin: 0;
+  font-size: 15px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.ops-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* The dot repeats the word's colour; the word itself always says the state. */
+.ops-state::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: currentColor;
+  box-shadow: 0 0 8px currentColor;
+}
+
+[data-tone="good"].ops-state,
+.ops-facts dd[data-tone="good"] {
+  color: var(--green);
+}
+
+[data-tone="warn"].ops-state,
+.ops-facts dd[data-tone="warn"] {
+  color: var(--amber);
+}
+
+[data-tone="bad"].ops-state,
+.ops-facts dd[data-tone="bad"] {
+  color: var(--danger);
+}
+
+[data-tone="idle"].ops-state {
+  color: var(--muted);
+}
+
+.ops-facts {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.ops-facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 1px solid rgba(148, 163, 184, 0.14);
+  padding-top: 6px;
+}
+
+.ops-facts dt {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ops-facts dd {
+  margin: 0;
+  color: var(--text);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.ops-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+  max-width: 72ch;
+}
+
+.ops-details summary {
+  min-height: 32px;
+  color: var(--cyan);
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ops-table-scroll {
+  overflow-x: auto;
+  margin-top: 8px;
+}
+
+.ops-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ops-table th,
+.ops-table td {
+  border-top: 1px solid rgba(148, 163, 184, 0.14);
+  padding: 5px 0;
+  text-align: left;
+}
+
+.ops-table th {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.ops-table td,
+.ops-table thead th:last-child {
+  text-align: right;
+}
+
+.ops-capacity {
+  display: grid;
+  gap: 12px;
+}
+
+.ops-fuses {
+  display: grid;
+  gap: 14px;
+}
+
+/* The capacity fuse: lit cord = in use, spark = now, tick = 70 % review line,
+   bomb = the ceiling. Level colours come from data-level. */
+.ops-fuse {
+  --fuse-color: var(--green);
+  display: grid;
+  grid-template-columns: minmax(180px, 0.42fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 18px;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 8px;
+  background: var(--panel-strong);
+  padding: 10px 16px;
+}
+
+.ops-fuse[data-level="review"] {
+  --fuse-color: var(--amber);
+}
+
+.ops-fuse[data-level="critical"] {
+  --fuse-color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+}
+
+.ops-fuse-reading {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 2px 12px;
+}
+
+.ops-fuse-label {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.ops-fuse-value {
+  color: var(--muted);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ops-fuse-value strong {
+  color: var(--text);
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.ops-fuse-level {
+  color: var(--fuse-color);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.ops-fuse-art {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.ops-fuse-cord {
+  stroke: rgba(148, 163, 184, 0.32);
+  stroke-linecap: round;
+  stroke-width: 6;
+}
+
+/* The braid: short diagonal-reading dashes over the cord. */
+.ops-fuse-cord-braid {
+  stroke: rgba(148, 163, 184, 0.5);
+  stroke-dasharray: 2 5;
+  stroke-width: 6;
+}
+
+.ops-fuse-lit {
+  stroke: var(--fuse-color);
+  stroke-linecap: round;
+  stroke-width: 4;
+  filter: drop-shadow(0 0 4px var(--fuse-color));
+}
+
+.ops-fuse-review {
+  stroke: var(--amber);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 2;
+}
+
+.ops-fuse-review-label {
+  fill: var(--amber);
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.ops-fuse-bomb rect {
+  fill: var(--muted);
+}
+
+.ops-fuse-bomb circle {
+  fill: var(--background-deep);
+  stroke: rgba(148, 163, 184, 0.6);
+  stroke-width: 2;
+}
+
+.ops-fuse[data-level="critical"] .ops-fuse-bomb circle {
+  stroke: var(--danger);
+  filter: drop-shadow(0 0 6px var(--danger));
+}
+
+.ops-fuse-spark-glow {
+  fill: var(--fuse-color);
+  opacity: 0.28;
+}
+
+.ops-fuse-spark-star {
+  fill: var(--text);
+  stroke: var(--fuse-color);
+  stroke-width: 1;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ops-spark-flicker 0.9s steps(3, jump-none) infinite alternate;
+}
+
+@keyframes ops-spark-flicker {
+  from {
+    transform: rotate(0deg) scale(0.85);
+  }
+
+  to {
+    transform: rotate(45deg) scale(1.1);
+  }
+}
+
+.ops-footer {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ops-fuse-spark-star {
+    animation: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .ops-shell {
+    width: calc(100% - 28px);
+    padding-top: 16px;
+  }
+
+  .ops-header {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .ops-title {
+    order: 3;
+    flex-basis: 100%;
+  }
+
+  .ops-refresh {
+    margin-left: auto;
+  }
+
+  .ops-health {
+    grid-template-columns: 1fr;
+  }
+
+  .ops-fuse {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .ops-details summary {
+    min-height: 44px;
+    line-height: 44px;
   }
 }

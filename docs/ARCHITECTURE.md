@@ -160,6 +160,18 @@ global player directory.
 - Participant updates trigger a bounded roster refresh, while the authoritative
   WebSocket service continues to own duel admission and live match state.
 
+## Owner Admin Screen
+
+`/admin` is an owner-only operations screen, separate from the game UI and never
+linked from it. Its server page and every `/api/admin/*` route each run
+`getAdminAccess` (`src/lib/admin-access.ts`), which reads only the Better Auth
+cookie and an allowlist of Discord IDs; everyone else gets the same 404 as an
+unknown path. The page renders no data: the React dashboard in
+`src/components/admin/` fetches it from the admin API. Health reads reuse
+`src/lib/health.ts` (shared with the public `/api/health`) and
+`src/lib/admin-health.ts`, which fetches the realtime `/health` from an
+environment URL only. See [Operations](OPERATIONS.md#admin-usage-screen).
+
 ## Data Flow
 
 ```mermaid
