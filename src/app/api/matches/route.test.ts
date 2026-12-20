@@ -86,6 +86,17 @@ describe("matches route", () => {
     );
   });
 
+  it("records the surface from the authenticated session and ignores a client-sent source", async () => {
+    vi.mocked(getAuthenticatedPlayer).mockResolvedValue({ ...player, source: "discord-activity" });
+
+    const response = await postMatch({ ...campaignRound, stageId: "1-1", source: "web" });
+
+    expect(response.status).toBe(200);
+    expect(insertOne).toHaveBeenCalledWith(
+      expect.objectContaining({ accountId: player.id, source: "discord-activity" })
+    );
+  });
+
   describe("Daily Fuse", () => {
     const dailyRound = { ...campaignRound, mode: "daily" };
 

@@ -58,6 +58,34 @@ Treat `server.startup.failed` and sustained `result.persistence.failed` events a
 release-blocking. A `persistence.disabled` warning is expected only in local or
 explicitly unranked environments.
 
+## Usage rollup
+
+Each `GET /api/profile` (an app load on the web or in the Discord Activity)
+adds to one `usage_daily` document per UTC day, `_id: "YYYY-MM-DD"`. It holds
+counters only, never player IDs, names or hashes:
+
+- `opens.web` / `opens.activity`: app opens ("launches"). Every load counts,
+  reloads included. Preference saves (`PATCH /api/profile`) and history reads do
+  not.
+- `active.all`, `active.web`, `active.activity`: players who opened the game that
+  UTC day, each counted once per day (and once per surface). "Already seen today"
+  comes from the profile's own `lastSeenAt` and `lastSeenBySurface`, so a person
+  on both surfaces counts once in `all` and once in each surface.
+- `activeByAge."0"`…`"30"`, `"31+"`: today's active players by whole UTC days
+  since their profile was created, for D1/D7/D30 retention against new players
+  per day read from `player_profiles.createdAt`.
+
+History starts on the day this shipped; it cannot be backfilled. A player who
+keeps one tab open past UTC midnight is not counted active the next day until
+they reload.
+
+The write runs after the response, with a 2 s `maxTimeMS`, and never changes or
+fails the profile response. Failures log a `usage.rollup.failed` warning at most
+once a minute per instance, with a count of skipped repeats and no error text.
+To stop the writes, set `USAGE_ROLLUP_DISABLED=true` in Vercel and redeploy.
+Documents are kept indefinitely (about 1 KB per day) and are not part of account
+deletion because they contain no per-person data.
+
 ## Initial realtime capacity
 
 The launch configuration is deliberately bounded to one process:

@@ -36,6 +36,7 @@ beforeEach(() => {
   vi.mocked(loadPlayerHistory).mockResolvedValue({ matches: [], nextCursor: null });
   vi.mocked(getOrCreatePlayerProfile).mockResolvedValue({
     created: false,
+    previous: null,
     profile: {
       progression: {
         xp: 0,
@@ -83,6 +84,7 @@ describe("profile history route", () => {
     });
     vi.mocked(getOrCreatePlayerProfile).mockResolvedValue({
       created: false,
+      previous: null,
       profile: {
         progression: {
           xp: 0,
